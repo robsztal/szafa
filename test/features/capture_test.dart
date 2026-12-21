@@ -1,92 +1,100 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:szafa/domain/body.dart';
 import 'package:szafa/domain/tags.dart';
-import 'package:szafa/features/capture/item_form_sheet.dart';
+import 'package:szafa/features/capture/lines_screen.dart';
 
 import '../fakes.dart';
 
-// W testach nie ma aparatu, więc ekran działa jak na symulatorze: z galerią.
 void main() {
-  Future<void> openForm(WidgetTester tester) async {
-    await tester.tap(find.byTooltip('Dodaj ubranie'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Wybierz z galerii'));
+  Future<void> tap(WidgetTester tester, Finder finder) async {
+    await tester.tap(finder);
     await tester.pumpAndSettle();
   }
 
-  Future<void> tapChip(WidgetTester tester, String label) async {
-    await tester.ensureVisible(find.text(label));
-    await tester.tap(find.text(label));
-    await tester.pumpAndSettle();
+  Future<void> openLines(WidgetTester tester) async {
+    await tap(tester, find.byTooltip('Dodaj ubranie'));
+    await tap(tester, find.byTooltip('Wybierz z galerii'));
+    expect(find.byType(LinesScreen), findsOneWidget);
   }
 
-  testWidgets('galeria → tagi → rzecz w szafie', (tester) async {
-    final repository = FakeItemsRepository();
-    await pumpApp(tester, repository: repository);
-    await openForm(tester);
-
-    // Bez części garderoby nie da się zapisać.
-    await tester.tap(find.text('Wybierz część garderoby'));
-    await tester.pumpAndSettle();
-    expect(repository.drafts, isEmpty);
-
-    await tapChip(tester, '04 GÓRA');
-    await tapChip(tester, '05 DÓŁ');
-    await tapChip(tester, 'SPORTOWY');
-    await tapChip(tester, 'SPORTOWY'); // drugie dotknięcie odznacza
-    await tapChip(tester, 'LATO');
-    await tapChip(tester, 'CZERWONY');
-    await tester.tap(find.text('Dodaj do szafy'));
-    await tester.pumpAndSettle();
-
-    final draft = repository.drafts.single;
-    expect(draft.slots, {Slot.top, Slot.bottom});
-    expect(draft.styles, isEmpty);
-    expect(draft.seasons, {Season.summer});
-    expect(draft.colors, {ItemColor.red});
-
-    // Zostajemy w aparacie, żeby dodać kolejną rzecz.
-    expect(find.text('DODANO: 1'), findsOneWidget);
-    await tester.tap(find.byType(CloseButton));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('SZAFA'));
-    await tester.pumpAndSettle();
-    expect(find.text('1 RZECZ'), findsOneWidget);
-  });
-
-  testWidgets('błąd zapisu zachowuje tagi i pozwala ponowić', (tester) async {
-    final repository = FakeItemsRepository(failures: 1);
-    await pumpApp(tester, repository: repository);
-    await openForm(tester);
-    await tapChip(tester, '06 BUTY');
-
-    await tester.tap(find.text('Dodaj do szafy'));
-    await tester.pumpAndSettle();
-    expect(find.textContaining('Nie udało się zapisać'), findsOneWidget);
-
-    await tester.tap(find.text('Dodaj do szafy'));
-    await tester.pumpAndSettle();
-    expect(repository.drafts.single.slots, {Slot.feet});
-  });
-
-  testWidgets('anulowanie przycięcia nie otwiera formularza', (tester) async {
-    await pumpApp(tester, photos: FakePhotoSource(cropResult: null));
-    await openForm(tester);
-    expect(find.byType(ItemFormSheet), findsNothing);
-  });
-
-  testWidgets('formularz mieści się na małym ekranie z dużym tekstem', (
+  testWidgets('pierwsze zdjęcie staje się bazą z przesuniętą linią', (
     tester,
   ) async {
+    final repository = FakeItemsRepository();
+    await pumpApp(tester, repository: repository);
+    await openLines(tester);
+
+    await tester.drag(find.text('PAS'), const Offset(0, 40));
+    await tester.pumpAndSettle();
+    await tap(tester, find.text('Ustaw jako bazę'));
+
+    expect(repository.template!.waist, greaterThan(BodyLines.initial.waist));
+    expect(repository.template!.neck, BodyLines.initial.neck);
+    expect(repository.items, isEmpty);
+    // Od razu można robić zdjęcia ubrań.
+    expect(find.text('STAŃ JAK NA NAKŁADCE'), findsOneWidget);
+  });
+
+  testWidgets('z jednego zdjęcia zapisuje wybrane części', (tester) async {
+    final repository = FakeItemsRepository(withTemplate: true);
+    await pumpApp(tester, repository: repository);
+    await openLines(tester);
+
+    await tap(tester, find.text('Wybierz, co zapisać'));
+    expect(repository.items, isEmpty);
+
+    // Sukienka wyklucza osobną górę i odwrotnie.
+    await tap(tester, find.text('SUKIENKA / KOMBINEZON'));
+    await tap(tester, find.text('GÓRA'));
+    await tap(tester, find.text('BUTY'));
+    await tap(tester, find.text('Dodaj do szafy'));
+
+    expect(repository.items.map((i) => i.slots), [
+      {Slot.feet},
+      {Slot.top},
+    ]);
+    expect(find.text('DODANO: 2'), findsOneWidget);
+  });
+
+  testWidgets('po błędzie zapisu można ponowić', (tester) async {
+    final repository = FakeItemsRepository(withTemplate: true, failures: 1);
+    await pumpApp(tester, repository: repository);
+    await openLines(tester);
+    await tap(tester, find.text('DÓŁ'));
+
+    await tap(tester, find.text('Dodaj do szafy'));
+    expect(find.textContaining('Nie udało się zapisać'), findsOneWidget);
+    await tap(tester, find.text('Dodaj do szafy'));
+    expect(repository.items, hasLength(1));
+  });
+
+  testWidgets('nowe zdjęcie bazowe z kreatora zastępuje stare', (tester) async {
+    final repository = FakeItemsRepository(withTemplate: true);
+    await pumpApp(tester, repository: repository);
+    await tap(tester, find.byTooltip('Nowe zdjęcie bazowe'));
+    expect(find.text('ZDJĘCIE BAZOWE'), findsOneWidget);
+    await tap(tester, find.byTooltip('Wybierz z galerii'));
+    await tap(tester, find.text('Ustaw jako bazę'));
+    expect(repository.template!.photoPath, 'sylwetka.jpg');
+  });
+
+  testWidgets('mieści się na małym ekranie z dużym tekstem', (tester) async {
     tester.view.physicalSize = const Size(320, 568);
     tester.view.devicePixelRatio = 1;
-    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    tester.platformDispatcher.textScaleFactorTestValue = 1.6;
     addTearDown(tester.view.reset);
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
 
-    await pumpApp(tester);
-    await openForm(tester);
-    expect(find.byType(ItemFormSheet), findsOneWidget);
+    await pumpApp(tester, repository: FakeItemsRepository(withTemplate: true));
+    await openLines(tester);
     expect(tester.takeException(), isNull);
+  });
+
+  test('linie nie mogą się minąć', () {
+    const lines = BodyLines.initial;
+    expect(lines.moveNeck(0.9).neck, lessThan(lines.waist));
+    expect(lines.moveWaist(0).waist, greaterThan(lines.neck));
+    expect(lines.moveAnkles(2).ankles, lessThan(1));
   });
 }

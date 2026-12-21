@@ -3,32 +3,34 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_cropper/image_cropper.dart';
 import 'package:image_picker/image_picker.dart';
 
-/// Systemowe okna wyboru i przycinania zdjęcia. Null oznacza anulowanie.
+/// Wybór zdjęcia sylwetki z galerii. Null oznacza anulowanie.
 class PhotoSource {
   const PhotoSource();
 
-  Future<String?> pickFromGallery() async {
-    final file = await ImagePicker().pickImage(
+  /// Zdjęcie z galerii przycięte do kadru sylwetki.
+  Future<String?> pickPose() async {
+    final original = await ImagePicker().pickImage(
       source: ImageSource.gallery,
       // Bez metadanych iOS nie pyta o dostęp do całej biblioteki.
       requestFullMetadata: false,
     );
-    return file?.path;
-  }
-
-  Future<String?> crop(String path) async {
-    final file = await ImageCropper().cropImage(
-      sourcePath: path,
+    if (original == null) return null;
+    final cropped = await ImageCropper().cropImage(
+      sourcePath: original.path,
+      aspectRatio: const CropAspectRatio(ratioX: 9, ratioY: 16),
       uiSettings: [
         IOSUiSettings(
-          title: 'Przytnij',
+          title: 'Dopasuj kadr',
           doneButtonTitle: 'Gotowe',
           cancelButtonTitle: 'Anuluj',
+          aspectRatioLockEnabled: true,
+          resetAspectRatioEnabled: false,
+          aspectRatioPickerButtonHidden: true,
         ),
-        AndroidUiSettings(toolbarTitle: 'Przytnij', lockAspectRatio: false),
+        AndroidUiSettings(toolbarTitle: 'Dopasuj kadr', lockAspectRatio: true),
       ],
     );
-    return file?.path;
+    return cropped?.path;
   }
 }
 

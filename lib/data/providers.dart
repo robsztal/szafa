@@ -33,3 +33,7 @@ final itemsRepositoryProvider = Provider<ItemsRepository>(
 final itemsProvider = StreamProvider<List<Item>>(
   (ref) => ref.watch(itemsRepositoryProvider).watchAll(),
 );
+
+final templateProvider = StreamProvider<PoseTemplate?>(
+  (ref) => ref.watch(itemsRepositoryProvider).watchTemplate(),
+);

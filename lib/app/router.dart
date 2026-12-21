@@ -13,6 +13,9 @@ abstract final class Routes {
   static const wardrobe = '/szafa';
   static const looks = '/looki';
   static const capture = '/aparat';
+
+  /// Przekazane jako `extra` do [capture] zaczyna od nowego zdjęcia bazowego.
+  static const retakeBase = 'baza';
 }
 
 final routerProvider = Provider<GoRouter>((ref) {
@@ -31,8 +34,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       // Aparat otwiera się na pełnym ekranie, nad tab barem.
       GoRoute(
         path: Routes.capture,
-        pageBuilder: (context, state) =>
-            const MaterialPage(fullscreenDialog: true, child: CaptureScreen()),
+        pageBuilder: (context, state) => MaterialPage(
+          fullscreenDialog: true,
+          child: CaptureScreen(retakeBase: state.extra == Routes.retakeBase),
+        ),
       ),
     ],
   );

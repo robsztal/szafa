@@ -3,6 +3,8 @@
 Aplikacja mobilna (Android + iOS) do katalogowania ubrań i składania z nich outfitów (looków).
 Wszystko działa lokalnie na telefonie: bez backendu, bez konta, bez chmury.
 
+**Główna zasada:** ubrania fotografujemy na sobie, zawsze w tej samej pozie. Dzięki temu look składa się na własnej sylwetce, a przewijanie góry, dołu i butów wygląda jak przebieranie się.
+
 ---
 
 ## 1. Stack — decyzja
@@ -31,12 +33,12 @@ Backend nie jest potrzebny. Dane = baza SQLite + pliki zdjęć w katalogu aplika
 |---|---|
 | Nawigacja | `go_router` |
 | Stan | `flutter_riverpod` |
-| Baza | `drift` + `sqlite3_flutter_libs` (typowane zapytania, migracje, reaktywne strumienie) |
+| Baza | `drift` (typowane zapytania, migracje, reaktywne strumienie) |
 | Pliki | `path_provider` |
 | Aparat | `camera` (własny ekran aparatu z przełącznikiem trybów) |
 | Wybór z galerii | `image_picker` |
-| Przycinanie | `image_cropper` (natywne okno przycinania) |
-| Kompresja / miniatury | `flutter_image_compress` (zapis ~1200 px, WebP/JPEG ~80%) |
+| Kadrowanie zdjęć z galerii | `image_cropper` (stały kadr 9:16) |
+| Kompresja / miniatury | `flutter_image_compress` (zapis 1080 px szerokości, JPEG 80%) |
 | Karuzele sekcji | wbudowany `PageView` (+ `HapticFeedback` przy snapie) |
 | Bottom sheet z kafelkami | wbudowany `showModalBottomSheet` / `DraggableScrollableSheet` |
 | Dominujący kolor (auto-sugestia) | `material_color_utilities` (kwantyzacja + scoring kolorów) |
@@ -80,7 +82,9 @@ class Items extends Table {
   TextColumn get seasons => text()();                 // wiele naraz
   TextColumn get colors => text()();                  // z palety ~16 nazwanych kolorów
   IntColumn get dominantColor => integer().nullable()(); // ARGB z auto-sugestii
-  TextColumn get photoPath => text()();               // oryginał (przycięty), ścieżka względna
+  TextColumn get photoPath => text()();               // pełne zdjęcie sylwetki, ścieżka względna
+  RealColumn get cropTop => real().nullable()();      // pasek zdjęcia zajęty przez rzecz (ułamek wysokości)
+  RealColumn get cropBottom => real().nullable()();   // null = zwykłe zdjęcie, poza kreatorem
   TextColumn get cutoutPath => text().nullable()();   // PNG z wyciętym tłem
   BoolColumn get favorite => boolean().withDefault(const Constant(false))();
   BoolColumn get archived => boolean().withDefault(const Constant(false))(); // zamiast kasowania
@@ -95,6 +99,15 @@ class Outfits extends Table {
   // style / pory roku wyliczane z przedmiotów
 }
 
+class PoseTemplates extends Table {                   // zdjęcie bazowe, obowiązuje najnowsze
+  TextColumn get id => text()();
+  TextColumn get photoPath => text()();
+  RealColumn get neck => real()();                    // linie podziału (ułamek wysokości kadru)
+  RealColumn get waist => real()();
+  RealColumn get ankles => real()();
+  DateTimeColumn get createdAt => dateTime()();
+}
+
 class OutfitItems extends Table {                     // który przedmiot w którym slocie
   TextColumn get outfitId => text().references(Outfits, #id)();
   TextColumn get itemId => text().references(Items, #id)();
@@ -107,7 +120,7 @@ Listy (sloty, style, pory roku, kolory) trzymane jako tekst z `TypeConverter` �
 Słowniki stylów i kolorów jako stałe w kodzie (bez edycji przez użytkownika w MVP; własne tagi — później).
 
 ### Przechowywanie
-- `ApplicationDocumentsDirectory/items/{id}.webp`, `{id}_cut.png`, miniatury `{id}_thumb.webp`.
+- `ApplicationDocumentsDirectory/poses/{id}.jpg`: jedno zdjęcie sylwetki, z którego może korzystać kilka rzeczy. Paski wycinamy przy wyświetlaniu, więc linie da się poprawić bez utraty jakości.
 - iOS: katalog dokumentów jest w kopii iCloud urządzenia automatycznie.
 - Android: Auto Backup ma limit 25 MB, więc zdjęcia się nie zmieszczą → **eksport/import kopii jako ZIP** (baza + zdjęcia) przez arkusz udostępniania. Robimy to w MVP, żeby nie stracić szafy przy zmianie telefonu.
 
@@ -115,35 +128,34 @@ Słowniki stylów i kolorów jako stałe w kodzie (bez edycji przez użytkownika
 
 ## 3. Ekrany i przepływy
 
-### 3.1 Dodawanie (tryb aparatu)
-Dwa tryby przełączane na dole ekranu aparatu:
+### 3.1 Zdjęcie bazowe (raz na początku)
+1. Zdjęcie całej sylwetki według obrysu: przodem, nogi lekko rozstawione, ręce odsunięte od ciała.
+2. Użytkownik ustawia trzy linie: szyja, pas, kostki.
+3. Zdjęcie i linie stają się szablonem dla wszystkich kolejnych. Można je zrobić ponownie z Kreatora.
 
-**A. Pojedyncza rzecz**
-1. Zdjęcie (lub galeria) → przycięcie.
-2. Automatycznie: wycięcie tła + sugestia koloru.
-3. Szybki formularz w bottom sheet: slot(y) → styl → pora roku → kolor (chipsy, jedno dotknięcie każde). Nazwa opcjonalna.
+### 3.2 Dodawanie ubrań
+1. Aparat pokazuje półprzezroczyste zdjęcie bazowe; użytkownik staje w tej samej pozie. Samowyzwalacz 10 / 3 / 0 s, przedni lub tylny aparat, lampa wyłączona.
+2. Wybór, co zapisać: góra, dół, buty albo sukienka / kombinezon. Z jednego zdjęcia może powstać kilka rzeczy.
+3. Linie można przesunąć dla danej rzeczy (np. długi płaszcz).
+4. Szybki formularz tagów: styl → pora roku → kolor, nazwa opcjonalna. *(był w Etapie 1, w prototypie wyłączony, do przywrócenia)*
 
-**B. Cały outfit**
-1. Zdjęcie całej sylwetki.
-2. Aplikacja pokazuje poziome linie podziału na sekcje (głowa / szyja / pas / kostki). W MVP użytkownik przesuwa je ręcznie; później wstępnie ustawia je detekcja pozy (ML Kit Pose / Vision body pose).
-3. Każdy fragment staje się osobnym przedmiotem (sekcje bez ubrania można pominąć), a całość zapisuje się też jako outfit ze zdjęciem.
-
-### 3.2 Kreator outfitu (główny ekran)
-- Pionowy stos 6 poziomych karuzel — jedna na slot.
-- **Swipe w lewo/prawo** zmienia rzecz w danej sekcji (snap + lekka haptyka).
+### 3.3 Kreator outfitu (główny ekran)
+- Cała sylwetka w kadrze 9:16, złożona z pasków zdjęć na zdjęciu bazowym.
+- **Swipe w lewo/prawo** na górze, dole lub butach zmienia tylko tę część (snap + lekka haptyka).
+- Pozycja 0 to ubranie ze zdjęcia bazowego.
+- Sukienka przewija się razem z górą i zakrywa dół.
 - **Tap** na sekcji → bottom sheet z siatką kafelków tej sekcji (z filtrami) → wybór.
-- Gdy wybrany jest przedmiot wieloslotowy (kombinezon), karuzele TOP i BOTTOM łączą się w jedną wyższą; przesunięcie dalej rozdziela je z powrotem.
-- Każdy slot można zostawić pusty (np. bez czapki).
 - 🔒 **Kłódka** na sekcji: blokuje ją przy losowaniu.
 - 🎲 **Losuj**: dobiera niezablokowane sekcje zgodnie z aktywnym filtrem.
-- Górny pasek filtrów: pora roku, styl (zawęża zawartość karuzel).
+- Górny pasek filtrów: pora roku, styl.
 - **Zapisz look** → nazwa opcjonalna.
+- Głowa, oczy i szyja (czapka, okulary, szalik) — później; to małe fragmenty przy twarzy.
 
-### 3.3 Szafa
+### 3.4 Szafa
 Siatka wszystkich przedmiotów, zakładki/filtry po slotach, stylu, porze roku, kolorze. Szczegóły przedmiotu: edycja tagów, w jakich outfitach występuje.
 
-### 3.4 Looki
-Lista zapisanych outfitów (miniatura złożona z cutoutów lub zdjęcie), otwarcie → edycja w kreatorze.
+### 3.5 Looki
+Lista zapisanych outfitów (miniatura: złożona sylwetka), otwarcie → edycja w kreatorze.
 
 ### Nawigacja (tab bar, 4 pozycje)
 `Kreator` · `Szafa` · `[ + ]` aparat · `Looki`  (ustawienia/eksport w nagłówku Szafy)
@@ -156,7 +168,7 @@ Kierunek: minimalizm w stylu Apple — dużo światła, duże nagłówki, jedna 
 
 - **Fonty:** `Inter` (lub `Geist`) do tekstu i nagłówków + `JetBrains Mono` / `Geist Mono` / `IBM Plex Mono` do etykiet, tagów, liczników, nazw sekcji (`01 HEAD`, `04 TOP`). Mono w małych rozmiarach, wersalikami, z rozstrzeleniem — to daje "maszynowy" charakter bez utraty czytelności.
 - **Kolory:** tło `#FAFAFA` / ciemny `#0A0A0A`, tekst prawie czarny/biały, szarości do linii. Jeden akcent (propozycja: elektryczny pomarańcz `#FF5B1F` lub cobalt `#2F5BFF`) — tylko dla aktywnych stanów, przycisku aparatu, kłódki.
-- **Zdjęcia jako bohater:** przedmioty pokazywane jako cutouty na neutralnym tle, bez ramek; karty z dużym promieniem (20–24) i delikatnym cieniem.
+- **Zdjęcia jako bohater:** w Kreatorze sylwetka na całą wysokość, w Szafie pasek zdjęcia z daną rzeczą; karty z dużym promieniem (20–24) i delikatnym cieniem.
 - **Ruch:** sprężyste przejścia (animacje Fluttera), haptyka przy snapie karuzeli, płynne łączenie karuzel TOP+BOTTOM.
 - Tryb jasny i ciemny od początku (tokeny kolorów w jednym pliku).
 
@@ -173,12 +185,12 @@ lib/
   data/
     db/database.dart     # drift: tabele, migracje, konwertery list
     repositories/        # ItemsRepository, OutfitsRepository
-    images.dart          # kompresja, miniatury, ścieżki plików
+    images.dart          # kompresja, ścieżki plików
     backup.dart          # eksport/import ZIP
   domain/                # Slot, Style, Season, paleta kolorów, logika slotów wieloczęściowych
   features/
-    builder/             # karuzele per slot, kłódki, losowanie
-    capture/             # aparat, przycięcie, formularz tagów, podział outfitu
+    builder/             # sylwetka z pasków zdjęć, kłódki, losowanie
+    capture/             # aparat z nakładką, linie podziału, formularz tagów
     wardrobe/            # siatka + filtry, szczegóły przedmiotu
     looks/               # zapisane outfity
   shared/widgets/        # Chip, Card, SectionLabel (mono), TileGrid
@@ -193,16 +205,17 @@ packages/
 
 | # | Etap | Efekt |
 |---|---|---|
-| 0 | Setup: `flutter create`, go_router, Riverpod, fonty, motyw (tokeny), uruchomienie na Androidzie i iPhonie | Pusta aplikacja z tab barem w docelowym stylu |
-| 1 | Baza (drift), zapis zdjęć, aparat → przycięcie → formularz tagów | Można dodawać rzeczy |
-| 2 | Szafa: siatka + filtry + edycja/archiwizacja | Można przeglądać i poprawiać |
-| 3 | Kreator: karuzele per slot, swipe, tap → kafelki, sloty wieloczęściowe, zapis looku | **Główna funkcja działa** |
-| 4 | Looki: lista, edycja; kłódki + losowanie + filtry w kreatorze | MVP kompletne |
-| 5 | Wycinanie tła (natywny moduł), auto-kolor, eksport/import ZIP | Ładny wygląd + bezpieczeństwo danych |
-| 6 | Tryb "cały outfit" z podziałem na sekcje (ręcznie, potem pose detection) | Szybkie dodawanie wielu rzeczy |
-| 7 | Feature: przymierzanie (sekcja 7) | Eksperyment |
+| 0 | Setup: `flutter create`, go_router, Riverpod, fonty, motyw (tokeny) | ✅ iPhone (Android na końcu) |
+| 1 | Baza (drift), zapis zdjęć, aparat, formularz tagów | ✅ |
+| 2 | Prototyp: zdjęcie bazowe z liniami, nakładka i samowyzwalacz, przewijanie na sylwetce | ✅ pomysł potwierdzony na iPhonie |
+| 3 | Formularz tagów w nowym przepływie; Szafa: filtry, edycja (też linii), archiwizacja | Można porządkować i poprawiać |
+| 4 | Zapis looków i lista looków; tap → kafelki, kłódki, losowanie, filtry w kreatorze | MVP kompletne |
+| 5 | Jakość łączeń: wyrównanie zdjęcia do bazowego (ręcznie i detekcją pozy), wycinanie postaci z tła | Rękawy i różne tła przestają przeszkadzać |
+| 6 | Eksport/import ZIP, auto-kolor | Bezpieczeństwo danych |
+| 7 | Uruchomienie i testy na Androidzie | Obie platformy |
+| 8 | Feature: przymierzanie (sekcja 7) | Eksperyment |
 
-Etap 5 (wycinanie tła) można przesunąć wcześniej, jeśli od razu zależy Ci na wyglądzie z cutoutami — karuzele wyglądają z nimi dużo lepiej.
+Etap 5 można przesunąć wcześniej, jeśli łączenia będą przeszkadzać w codziennym użyciu.
 
 ---
 
@@ -226,15 +239,18 @@ Etap 5 (wycinanie tła) można przesunąć wcześniej, jeśli od razu zależy Ci
 ### Poziom 3 — dopasowanie rozmiaru / 3D ❌ poza zakresem
 Wymaga skanu ciała i danych o kroju z każdego sklepu.
 
-**Rekomendacja:** w etapie 7 zrobić Poziom 1 (wpięty w istniejące moduły: share intent + wycinanie tła + pose). Poziom 2 jako opcjonalny eksperyment za przełącznikiem w ustawieniach, z wyraźną informacją, że zdjęcie opuszcza telefon.
+**Rekomendacja:** w etapie 8 zrobić Poziom 1 (wpięty w istniejące moduły: share intent + wycinanie tła + pose). Poziom 2 jako opcjonalny eksperyment za przełącznikiem w ustawieniach, z wyraźną informacją, że zdjęcie opuszcza telefon.
 
 ---
 
 ## 8. Ryzyka / uwagi
 
+- **Powtarzalność pozy** decyduje o jakości: telefon powinien stać w tym samym miejscu, przy podobnym świetle.
+- **Rzeczy przechodzące przez linię** (długie rękawy poniżej pasa, płaszcze) zostawiają fragment innego ubrania. Doraźnie pomaga przesunięcie linii, docelowo wycinanie postaci (Etap 5).
+
 - **Jakość wycinania tła** zależy od zdjęcia — ubranie na wieszaku/na podłodze na kontrastowym tle działa najlepiej. W aplikacji warto dać wskazówkę w trybie aparatu i zawsze zachować oryginał jako fallback.
 - **ML Kit Subject Segmentation** na Androidzie pobiera model przez Google Play Services (wymaga ich obecności); Vision na iOS wymaga iOS 17+. Na starszych urządzeniach — bez wycinania, zdjęcie w zaokrąglonej karcie.
-- **Rozmiar szafy:** 300 rzeczy × (~250 KB zdjęcie + ~300 KB cutout + miniatura) ≈ 200 MB. Akceptowalne; kompresja przy zapisie jest obowiązkowa.
+- **Rozmiar szafy:** 300 zdjęć sylwetki × kilkaset KB ≈ 100–200 MB, a jedno zdjęcie może dać kilka rzeczy. Akceptowalne; kompresja przy zapisie jest obowiązkowa.
 - **Publikacja w App Store** wymaga konta Apple Developer (99 USD/rok); do testów na własnym iPhonie wystarczy build z Xcode na darmowym Apple ID.
 
 ---
@@ -242,7 +258,7 @@ Wymaga skanu ciała i danych o kroju z każdego sklepu.
 ## 9. Otwarte pytania
 
 0. ~~Stack~~ — wybrany Flutter.
-1. Kolor akcentu — pomarańcz, cobalt, czy coś innego?
+1. ~~Kolor akcentu~~ — na razie pomarańcz `#FF5B1F`.
 2. Czy w MVP potrzebne są własne tagi (np. "praca", "wesele"), czy wystarczą stałe style?
-3. Czy etap wycinania tła przesunąć przed kreator (lepszy wygląd od początku)?
-4. Język interfejsu: tylko polski, czy od razu PL + EN?
+3. Czy poprawę łączeń (Etap 5) zrobić przed zapisem looków?
+4. ~~Język interfejsu~~ — na razie tylko polski.

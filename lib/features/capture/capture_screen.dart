@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:camera/camera.dart';
 import 'package:flutter/services.dart';
@@ -7,14 +8,18 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app/theme/app_colors.dart';
 import '../../app/theme/app_typography.dart';
-import 'item_form_sheet.dart';
+import '../../data/providers.dart';
+import '../../domain/body.dart';
+import 'lines_screen.dart';
 import 'photo_source.dart';
+import 'pose_guide.dart';
 
-/// Aparat: zdjęcie lub galeria → przycięcie → formularz tagów.
-///
-/// Po zapisie zostajemy tutaj, żeby dodać kolejną rzecz.
+/// Aparat sylwetki. Pierwsze zdjęcie staje się bazowe, a każde następne
+/// robi się z półprzezroczystą nakładką, żeby stanąć w tej samej pozie.
 class CaptureScreen extends ConsumerStatefulWidget {
-  const CaptureScreen({super.key});
+  const CaptureScreen({super.key, this.retakeBase = false});
+
+  final bool retakeBase;
 
   @override
   ConsumerState<CaptureScreen> createState() => _CaptureScreenState();
@@ -22,9 +27,19 @@ class CaptureScreen extends ConsumerStatefulWidget {
 
 class _CaptureScreenState extends ConsumerState<CaptureScreen>
     with WidgetsBindingObserver {
+  static const _delays = [10, 3, 0];
+
+  List<CameraDescription> _cameras = const [];
+  var _direction = CameraLensDirection.back;
   CameraController? _camera;
   String? _cameraProblem;
   bool _starting = false;
+
+  int _delay = _delays.first;
+  Timer? _countdown;
+  int _secondsLeft = 0;
+
+  late bool _retakeBase = widget.retakeBase;
   bool _busy = false;
   int _added = 0;
 
@@ -38,6 +53,7 @@ class _CaptureScreenState extends ConsumerState<CaptureScreen>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _countdown?.cancel();
     unawaited(_camera?.dispose());
     super.dispose();
   }
@@ -47,10 +63,8 @@ class _CaptureScreenState extends ConsumerState<CaptureScreen>
     switch (state) {
       case AppLifecycleState.paused:
         // W tle system i tak zabiera aparat.
-        final camera = _camera;
-        if (camera == null) return;
-        setState(() => _camera = null);
-        unawaited(camera.dispose());
+        _cancelCountdown();
+        unawaited(_stopCamera());
       case AppLifecycleState.resumed:
         // Także po powrocie z Ustawień, gdzie można było dać dostęp.
         if (_camera == null) unawaited(_startCamera());
@@ -59,25 +73,34 @@ class _CaptureScreenState extends ConsumerState<CaptureScreen>
     }
   }
 
+  Future<void> _stopCamera() async {
+    final camera = _camera;
+    if (camera == null) return;
+    setState(() => _camera = null);
+    await camera.dispose();
+  }
+
   Future<void> _startCamera() async {
     if (_starting) return;
     _starting = true;
     CameraController? camera;
     String? problem;
     try {
-      final cameras = await ref.read(availableCamerasProvider)();
-      if (cameras.isEmpty) {
+      _cameras = await ref.read(availableCamerasProvider)();
+      if (_cameras.isEmpty) {
         problem = 'Aparat jest niedostępny. Wybierz zdjęcie z galerii.';
       } else {
         camera = CameraController(
-          cameras.firstWhere(
-            (c) => c.lensDirection == CameraLensDirection.back,
-            orElse: () => cameras.first,
+          _cameras.firstWhere(
+            (c) => c.lensDirection == _direction,
+            orElse: () => _cameras.first,
           ),
           ResolutionPreset.veryHigh,
           enableAudio: false,
         );
         await camera.initialize();
+        // Lampa zmieniałaby światło między zdjęciami.
+        await camera.setFlashMode(FlashMode.off);
       }
     } on Exception catch (error) {
       unawaited(camera?.dispose());
@@ -101,22 +124,73 @@ class _CaptureScreenState extends ConsumerState<CaptureScreen>
     });
   }
 
+  Future<void> _flipCamera() async {
+    _direction = _direction == CameraLensDirection.back
+        ? CameraLensDirection.front
+        : CameraLensDirection.back;
+    await _stopCamera();
+    if (mounted) await _startCamera();
+  }
+
+  void _cancelCountdown() {
+    _countdown?.cancel();
+    if (_countdown != null && mounted) setState(() => _countdown = null);
+  }
+
+  void _onShutter() {
+    if (_countdown != null) return _cancelCountdown();
+    if (_delay == 0) {
+      unawaited(_use(_takePhoto));
+      return;
+    }
+    setState(() {
+      _secondsLeft = _delay;
+      _countdown = Timer.periodic(const Duration(seconds: 1), (_) {
+        if (_secondsLeft > 1) {
+          unawaited(SystemSound.play(SystemSoundType.click));
+          setState(() => _secondsLeft--);
+        } else {
+          _cancelCountdown();
+          unawaited(_use(_takePhoto));
+        }
+      });
+    });
+  }
+
   Future<String?> _takePhoto() async {
     final photo = await _camera!.takePicture();
     unawaited(HapticFeedback.lightImpact());
     return photo.path;
   }
 
-  Future<void> _addFrom(Future<String?> Function() getPhoto) async {
+  Future<void> _use(Future<String?> Function() getPhoto) async {
     if (_busy) return;
     setState(() => _busy = true);
     try {
-      final original = await getPhoto();
-      if (original == null) return;
-      final cropped = await ref.read(photoSourceProvider).crop(original);
-      if (cropped == null || !mounted) return;
-      final saved = await showItemFormSheet(context, photoPath: cropped);
-      if (saved && mounted) setState(() => _added++);
+      final photo = await getPhoto();
+      if (photo == null || !mounted) return;
+      final template = ref.read(templateProvider).value;
+      final isBase = template == null || _retakeBase;
+      final saved = await Navigator.of(context).push<int>(
+        MaterialPageRoute(
+          builder: (context) => LinesScreen(
+            photoPath: photo,
+            isBase: isBase,
+            initialLines: template == null
+                ? BodyLines.initial
+                : BodyLines(
+                    neck: template.neck,
+                    waist: template.waist,
+                    ankles: template.ankles,
+                  ),
+          ),
+        ),
+      );
+      if (saved == null || !mounted) return;
+      setState(() {
+        _retakeBase = false;
+        _added += saved;
+      });
     } on Exception {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -132,55 +206,84 @@ class _CaptureScreenState extends ConsumerState<CaptureScreen>
   @override
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
+    final template = ref.watch(templateProvider).value;
+    final isBase = template == null || _retakeBase;
     final camera = _camera;
-    final problem = _cameraProblem;
+    final counting = _countdown != null;
+    final idle = !_busy && !counting;
 
     return Scaffold(
       body: SafeArea(
         child: Column(
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(8, 8, 20, 8),
+              padding: const EdgeInsets.fromLTRB(8, 4, 20, 4),
               child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   const CloseButton(),
-                  if (_added > 0)
-                    Semantics(
+                  Expanded(
+                    child: Semantics(
                       liveRegion: true,
                       child: Text(
-                        'DODANO: $_added',
+                        isBase
+                            ? 'ZDJĘCIE BAZOWE'
+                            : _added > 0
+                            ? 'DODANO: $_added'
+                            : 'STAŃ JAK NA NAKŁADCE',
+                        textAlign: TextAlign.right,
                         style: AppTypography.label.copyWith(color: colors.ink),
                       ),
                     ),
+                  ),
                 ],
               ),
             ),
             Expanded(
-              child: Container(
-                margin: const EdgeInsets.symmetric(horizontal: 12),
-                clipBehavior: Clip.antiAlias,
-                decoration: BoxDecoration(
-                  color: colors.surface,
+              child: Center(
+                child: ClipRRect(
                   borderRadius: BorderRadius.circular(24),
-                ),
-                alignment: Alignment.center,
-                child: camera != null
-                    ? CameraPreview(camera)
-                    : problem != null
-                    ? Padding(
-                        padding: const EdgeInsets.all(24),
-                        child: Text(
-                          problem,
-                          textAlign: TextAlign.center,
-                          style: AppTypography.body.copyWith(color: colors.ink),
+                  child: camera != null
+                      ? CameraPreview(
+                          camera,
+                          child: _Overlay(
+                            photo: isBase
+                                ? null
+                                : ref
+                                      .watch(imageStoreProvider)
+                                      .file(template.photoPath),
+                            // Podgląd z przodu jest lustrzany, a zapisane
+                            // zdjęcie nie, więc nakładkę też odbijamy.
+                            mirrored:
+                                camera.description.lensDirection ==
+                                CameraLensDirection.front,
+                            secondsLeft: counting ? _secondsLeft : null,
+                          ),
+                        )
+                      : AspectRatio(
+                          aspectRatio: poseAspectRatio,
+                          child: ColoredBox(
+                            color: colors.surface,
+                            child: Center(
+                              child: _cameraProblem == null
+                                  ? const CircularProgressIndicator()
+                                  : Padding(
+                                      padding: const EdgeInsets.all(24),
+                                      child: Text(
+                                        _cameraProblem!,
+                                        textAlign: TextAlign.center,
+                                        style: AppTypography.body.copyWith(
+                                          color: colors.ink,
+                                        ),
+                                      ),
+                                    ),
+                            ),
+                          ),
                         ),
-                      )
-                    : const CircularProgressIndicator(),
+                ),
               ),
             ),
             Padding(
-              padding: const EdgeInsets.symmetric(vertical: 20),
+              padding: const EdgeInsets.symmetric(vertical: 16),
               child: Row(
                 children: [
                   Expanded(
@@ -188,21 +291,53 @@ class _CaptureScreenState extends ConsumerState<CaptureScreen>
                       child: IconButton(
                         tooltip: 'Wybierz z galerii',
                         iconSize: 28,
-                        onPressed: _busy
-                            ? null
-                            : () => _addFrom(
-                                ref.read(photoSourceProvider).pickFromGallery,
-                              ),
+                        onPressed: idle
+                            ? () => _use(ref.read(photoSourceProvider).pickPose)
+                            : null,
                         icon: const Icon(Icons.photo_library_outlined),
                       ),
                     ),
                   ),
                   _ShutterButton(
-                    onPressed: camera == null || _busy
-                        ? null
-                        : () => _addFrom(_takePhoto),
+                    counting: counting,
+                    onPressed: camera == null || _busy ? null : _onShutter,
                   ),
-                  const Expanded(child: SizedBox()),
+                  Expanded(
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                      children: [
+                        TextButton(
+                          style: TextButton.styleFrom(
+                            minimumSize: const Size.square(48),
+                            padding: EdgeInsets.zero,
+                          ),
+                          onPressed: idle
+                              ? () => setState(
+                                  () => _delay =
+                                      _delays[(_delays.indexOf(_delay) + 1) %
+                                          _delays.length],
+                                )
+                              : null,
+                          child: Text(
+                            '$_delay S',
+                            semanticsLabel: 'Samowyzwalacz: $_delay sekund',
+                            textScaler: TextScaler.noScaling,
+                            style: AppTypography.label.copyWith(
+                              fontSize: 14,
+                              color: colors.ink,
+                            ),
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: 'Przełącz aparat',
+                          onPressed: idle && _cameras.length > 1
+                              ? _flipCamera
+                              : null,
+                          icon: const Icon(Icons.cameraswitch_outlined),
+                        ),
+                      ],
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -213,16 +348,61 @@ class _CaptureScreenState extends ConsumerState<CaptureScreen>
   }
 }
 
-class _ShutterButton extends StatelessWidget {
-  const _ShutterButton({required this.onPressed});
+class _Overlay extends StatelessWidget {
+  const _Overlay({
+    required this.photo,
+    required this.mirrored,
+    required this.secondsLeft,
+  });
 
+  final File? photo;
+  final bool mirrored;
+  final int? secondsLeft;
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        if (photo == null)
+          const PoseGuide()
+        else
+          Opacity(
+            opacity: 0.4,
+            child: Transform.flip(
+              flipX: mirrored,
+              child: Image.file(photo!, fit: BoxFit.cover),
+            ),
+          ),
+        if (secondsLeft != null)
+          Center(
+            // Duża cyfra ma być czytelna z kilku kroków.
+            child: Text(
+              '$secondsLeft',
+              textScaler: TextScaler.noScaling,
+              style: AppTypography.title.copyWith(
+                fontSize: 180,
+                color: Colors.white,
+                shadows: const [Shadow(blurRadius: 24)],
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class _ShutterButton extends StatelessWidget {
+  const _ShutterButton({required this.counting, required this.onPressed});
+
+  final bool counting;
   final VoidCallback? onPressed;
 
   @override
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
     return IconButton.filled(
-      tooltip: 'Zrób zdjęcie',
+      tooltip: counting ? 'Zatrzymaj odliczanie' : 'Zrób zdjęcie',
       onPressed: onPressed,
       style: IconButton.styleFrom(
         backgroundColor: colors.accent,
@@ -231,7 +411,10 @@ class _ShutterButton extends StatelessWidget {
         disabledForegroundColor: colors.muted,
         fixedSize: const Size.square(72),
       ),
-      icon: const Icon(Icons.photo_camera_outlined, size: 28),
+      icon: Icon(
+        counting ? Icons.close : Icons.photo_camera_outlined,
+        size: 28,
+      ),
     );
   }
 }

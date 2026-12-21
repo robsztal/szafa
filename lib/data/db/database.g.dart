@@ -104,6 +104,28 @@ class $ItemsTable extends Items with TableInfo<$ItemsTable, Item> {
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _cropTopMeta = const VerificationMeta(
+    'cropTop',
+  );
+  @override
+  late final GeneratedColumn<double> cropTop = GeneratedColumn<double>(
+    'crop_top',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _cropBottomMeta = const VerificationMeta(
+    'cropBottom',
+  );
+  @override
+  late final GeneratedColumn<double> cropBottom = GeneratedColumn<double>(
+    'crop_bottom',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _favoriteMeta = const VerificationMeta(
     'favorite',
   );
@@ -157,6 +179,8 @@ class $ItemsTable extends Items with TableInfo<$ItemsTable, Item> {
     dominantColor,
     photoPath,
     cutoutPath,
+    cropTop,
+    cropBottom,
     favorite,
     archived,
     createdAt,
@@ -211,6 +235,18 @@ class $ItemsTable extends Items with TableInfo<$ItemsTable, Item> {
       context.handle(
         _cutoutPathMeta,
         cutoutPath.isAcceptableOrUnknown(data['cutout_path']!, _cutoutPathMeta),
+      );
+    }
+    if (data.containsKey('crop_top')) {
+      context.handle(
+        _cropTopMeta,
+        cropTop.isAcceptableOrUnknown(data['crop_top']!, _cropTopMeta),
+      );
+    }
+    if (data.containsKey('crop_bottom')) {
+      context.handle(
+        _cropBottomMeta,
+        cropBottom.isAcceptableOrUnknown(data['crop_bottom']!, _cropBottomMeta),
       );
     }
     if (data.containsKey('favorite')) {
@@ -290,6 +326,14 @@ class $ItemsTable extends Items with TableInfo<$ItemsTable, Item> {
         DriftSqlType.string,
         data['${effectivePrefix}cutout_path'],
       ),
+      cropTop: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}crop_top'],
+      ),
+      cropBottom: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}crop_bottom'],
+      ),
       favorite: attachedDatabase.typeMapping.read(
         DriftSqlType.bool,
         data['${effectivePrefix}favorite'],
@@ -337,6 +381,11 @@ class Item extends DataClass implements Insertable<Item> {
   /// Ścieżki zdjęć są względne: iOS zmienia katalog aplikacji po aktualizacji.
   final String photoPath;
   final String? cutoutPath;
+
+  /// Pasek zdjęcia sylwetki zajęty przez rzecz (ułamki wysokości kadru).
+  /// Null: zwykłe zdjęcie, którego nie da się założyć na sylwetkę.
+  final double? cropTop;
+  final double? cropBottom;
   final bool favorite;
 
   /// Rzeczy archiwizujemy zamiast kasować.
@@ -353,6 +402,8 @@ class Item extends DataClass implements Insertable<Item> {
     this.dominantColor,
     required this.photoPath,
     this.cutoutPath,
+    this.cropTop,
+    this.cropBottom,
     required this.favorite,
     required this.archived,
     required this.createdAt,
@@ -392,6 +443,12 @@ class Item extends DataClass implements Insertable<Item> {
     if (!nullToAbsent || cutoutPath != null) {
       map['cutout_path'] = Variable<String>(cutoutPath);
     }
+    if (!nullToAbsent || cropTop != null) {
+      map['crop_top'] = Variable<double>(cropTop);
+    }
+    if (!nullToAbsent || cropBottom != null) {
+      map['crop_bottom'] = Variable<double>(cropBottom);
+    }
     map['favorite'] = Variable<bool>(favorite);
     map['archived'] = Variable<bool>(archived);
     map['created_at'] = Variable<DateTime>(createdAt);
@@ -414,6 +471,12 @@ class Item extends DataClass implements Insertable<Item> {
       cutoutPath: cutoutPath == null && nullToAbsent
           ? const Value.absent()
           : Value(cutoutPath),
+      cropTop: cropTop == null && nullToAbsent
+          ? const Value.absent()
+          : Value(cropTop),
+      cropBottom: cropBottom == null && nullToAbsent
+          ? const Value.absent()
+          : Value(cropBottom),
       favorite: Value(favorite),
       archived: Value(archived),
       createdAt: Value(createdAt),
@@ -436,6 +499,8 @@ class Item extends DataClass implements Insertable<Item> {
       dominantColor: serializer.fromJson<int?>(json['dominantColor']),
       photoPath: serializer.fromJson<String>(json['photoPath']),
       cutoutPath: serializer.fromJson<String?>(json['cutoutPath']),
+      cropTop: serializer.fromJson<double?>(json['cropTop']),
+      cropBottom: serializer.fromJson<double?>(json['cropBottom']),
       favorite: serializer.fromJson<bool>(json['favorite']),
       archived: serializer.fromJson<bool>(json['archived']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
@@ -455,6 +520,8 @@ class Item extends DataClass implements Insertable<Item> {
       'dominantColor': serializer.toJson<int?>(dominantColor),
       'photoPath': serializer.toJson<String>(photoPath),
       'cutoutPath': serializer.toJson<String?>(cutoutPath),
+      'cropTop': serializer.toJson<double?>(cropTop),
+      'cropBottom': serializer.toJson<double?>(cropBottom),
       'favorite': serializer.toJson<bool>(favorite),
       'archived': serializer.toJson<bool>(archived),
       'createdAt': serializer.toJson<DateTime>(createdAt),
@@ -472,6 +539,8 @@ class Item extends DataClass implements Insertable<Item> {
     Value<int?> dominantColor = const Value.absent(),
     String? photoPath,
     Value<String?> cutoutPath = const Value.absent(),
+    Value<double?> cropTop = const Value.absent(),
+    Value<double?> cropBottom = const Value.absent(),
     bool? favorite,
     bool? archived,
     DateTime? createdAt,
@@ -488,6 +557,8 @@ class Item extends DataClass implements Insertable<Item> {
         : this.dominantColor,
     photoPath: photoPath ?? this.photoPath,
     cutoutPath: cutoutPath.present ? cutoutPath.value : this.cutoutPath,
+    cropTop: cropTop.present ? cropTop.value : this.cropTop,
+    cropBottom: cropBottom.present ? cropBottom.value : this.cropBottom,
     favorite: favorite ?? this.favorite,
     archived: archived ?? this.archived,
     createdAt: createdAt ?? this.createdAt,
@@ -508,6 +579,10 @@ class Item extends DataClass implements Insertable<Item> {
       cutoutPath: data.cutoutPath.present
           ? data.cutoutPath.value
           : this.cutoutPath,
+      cropTop: data.cropTop.present ? data.cropTop.value : this.cropTop,
+      cropBottom: data.cropBottom.present
+          ? data.cropBottom.value
+          : this.cropBottom,
       favorite: data.favorite.present ? data.favorite.value : this.favorite,
       archived: data.archived.present ? data.archived.value : this.archived,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
@@ -527,6 +602,8 @@ class Item extends DataClass implements Insertable<Item> {
           ..write('dominantColor: $dominantColor, ')
           ..write('photoPath: $photoPath, ')
           ..write('cutoutPath: $cutoutPath, ')
+          ..write('cropTop: $cropTop, ')
+          ..write('cropBottom: $cropBottom, ')
           ..write('favorite: $favorite, ')
           ..write('archived: $archived, ')
           ..write('createdAt: $createdAt')
@@ -546,6 +623,8 @@ class Item extends DataClass implements Insertable<Item> {
     dominantColor,
     photoPath,
     cutoutPath,
+    cropTop,
+    cropBottom,
     favorite,
     archived,
     createdAt,
@@ -564,6 +643,8 @@ class Item extends DataClass implements Insertable<Item> {
           other.dominantColor == this.dominantColor &&
           other.photoPath == this.photoPath &&
           other.cutoutPath == this.cutoutPath &&
+          other.cropTop == this.cropTop &&
+          other.cropBottom == this.cropBottom &&
           other.favorite == this.favorite &&
           other.archived == this.archived &&
           other.createdAt == this.createdAt);
@@ -580,6 +661,8 @@ class ItemsCompanion extends UpdateCompanion<Item> {
   final Value<int?> dominantColor;
   final Value<String> photoPath;
   final Value<String?> cutoutPath;
+  final Value<double?> cropTop;
+  final Value<double?> cropBottom;
   final Value<bool> favorite;
   final Value<bool> archived;
   final Value<DateTime> createdAt;
@@ -595,6 +678,8 @@ class ItemsCompanion extends UpdateCompanion<Item> {
     this.dominantColor = const Value.absent(),
     this.photoPath = const Value.absent(),
     this.cutoutPath = const Value.absent(),
+    this.cropTop = const Value.absent(),
+    this.cropBottom = const Value.absent(),
     this.favorite = const Value.absent(),
     this.archived = const Value.absent(),
     this.createdAt = const Value.absent(),
@@ -611,6 +696,8 @@ class ItemsCompanion extends UpdateCompanion<Item> {
     this.dominantColor = const Value.absent(),
     required String photoPath,
     this.cutoutPath = const Value.absent(),
+    this.cropTop = const Value.absent(),
+    this.cropBottom = const Value.absent(),
     this.favorite = const Value.absent(),
     this.archived = const Value.absent(),
     required DateTime createdAt,
@@ -633,6 +720,8 @@ class ItemsCompanion extends UpdateCompanion<Item> {
     Expression<int>? dominantColor,
     Expression<String>? photoPath,
     Expression<String>? cutoutPath,
+    Expression<double>? cropTop,
+    Expression<double>? cropBottom,
     Expression<bool>? favorite,
     Expression<bool>? archived,
     Expression<DateTime>? createdAt,
@@ -649,6 +738,8 @@ class ItemsCompanion extends UpdateCompanion<Item> {
       if (dominantColor != null) 'dominant_color': dominantColor,
       if (photoPath != null) 'photo_path': photoPath,
       if (cutoutPath != null) 'cutout_path': cutoutPath,
+      if (cropTop != null) 'crop_top': cropTop,
+      if (cropBottom != null) 'crop_bottom': cropBottom,
       if (favorite != null) 'favorite': favorite,
       if (archived != null) 'archived': archived,
       if (createdAt != null) 'created_at': createdAt,
@@ -667,6 +758,8 @@ class ItemsCompanion extends UpdateCompanion<Item> {
     Value<int?>? dominantColor,
     Value<String>? photoPath,
     Value<String?>? cutoutPath,
+    Value<double?>? cropTop,
+    Value<double?>? cropBottom,
     Value<bool>? favorite,
     Value<bool>? archived,
     Value<DateTime>? createdAt,
@@ -683,6 +776,8 @@ class ItemsCompanion extends UpdateCompanion<Item> {
       dominantColor: dominantColor ?? this.dominantColor,
       photoPath: photoPath ?? this.photoPath,
       cutoutPath: cutoutPath ?? this.cutoutPath,
+      cropTop: cropTop ?? this.cropTop,
+      cropBottom: cropBottom ?? this.cropBottom,
       favorite: favorite ?? this.favorite,
       archived: archived ?? this.archived,
       createdAt: createdAt ?? this.createdAt,
@@ -731,6 +826,12 @@ class ItemsCompanion extends UpdateCompanion<Item> {
     if (cutoutPath.present) {
       map['cutout_path'] = Variable<String>(cutoutPath.value);
     }
+    if (cropTop.present) {
+      map['crop_top'] = Variable<double>(cropTop.value);
+    }
+    if (cropBottom.present) {
+      map['crop_bottom'] = Variable<double>(cropBottom.value);
+    }
     if (favorite.present) {
       map['favorite'] = Variable<bool>(favorite.value);
     }
@@ -759,6 +860,8 @@ class ItemsCompanion extends UpdateCompanion<Item> {
           ..write('dominantColor: $dominantColor, ')
           ..write('photoPath: $photoPath, ')
           ..write('cutoutPath: $cutoutPath, ')
+          ..write('cropTop: $cropTop, ')
+          ..write('cropBottom: $cropBottom, ')
           ..write('favorite: $favorite, ')
           ..write('archived: $archived, ')
           ..write('createdAt: $createdAt, ')
@@ -1350,12 +1453,417 @@ class OutfitItemsCompanion extends UpdateCompanion<OutfitItem> {
   }
 }
 
+class $PoseTemplatesTable extends PoseTemplates
+    with TableInfo<$PoseTemplatesTable, PoseTemplate> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $PoseTemplatesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _photoPathMeta = const VerificationMeta(
+    'photoPath',
+  );
+  @override
+  late final GeneratedColumn<String> photoPath = GeneratedColumn<String>(
+    'photo_path',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _neckMeta = const VerificationMeta('neck');
+  @override
+  late final GeneratedColumn<double> neck = GeneratedColumn<double>(
+    'neck',
+    aliasedName,
+    false,
+    type: DriftSqlType.double,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _waistMeta = const VerificationMeta('waist');
+  @override
+  late final GeneratedColumn<double> waist = GeneratedColumn<double>(
+    'waist',
+    aliasedName,
+    false,
+    type: DriftSqlType.double,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _anklesMeta = const VerificationMeta('ankles');
+  @override
+  late final GeneratedColumn<double> ankles = GeneratedColumn<double>(
+    'ankles',
+    aliasedName,
+    false,
+    type: DriftSqlType.double,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    photoPath,
+    neck,
+    waist,
+    ankles,
+    createdAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'pose_templates';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<PoseTemplate> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('photo_path')) {
+      context.handle(
+        _photoPathMeta,
+        photoPath.isAcceptableOrUnknown(data['photo_path']!, _photoPathMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_photoPathMeta);
+    }
+    if (data.containsKey('neck')) {
+      context.handle(
+        _neckMeta,
+        neck.isAcceptableOrUnknown(data['neck']!, _neckMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_neckMeta);
+    }
+    if (data.containsKey('waist')) {
+      context.handle(
+        _waistMeta,
+        waist.isAcceptableOrUnknown(data['waist']!, _waistMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_waistMeta);
+    }
+    if (data.containsKey('ankles')) {
+      context.handle(
+        _anklesMeta,
+        ankles.isAcceptableOrUnknown(data['ankles']!, _anklesMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_anklesMeta);
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  PoseTemplate map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return PoseTemplate(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      photoPath: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}photo_path'],
+      )!,
+      neck: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}neck'],
+      )!,
+      waist: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}waist'],
+      )!,
+      ankles: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}ankles'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+    );
+  }
+
+  @override
+  $PoseTemplatesTable createAlias(String alias) {
+    return $PoseTemplatesTable(attachedDatabase, alias);
+  }
+}
+
+class PoseTemplate extends DataClass implements Insertable<PoseTemplate> {
+  final String id;
+  final String photoPath;
+  final double neck;
+  final double waist;
+  final double ankles;
+  final DateTime createdAt;
+  const PoseTemplate({
+    required this.id,
+    required this.photoPath,
+    required this.neck,
+    required this.waist,
+    required this.ankles,
+    required this.createdAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['photo_path'] = Variable<String>(photoPath);
+    map['neck'] = Variable<double>(neck);
+    map['waist'] = Variable<double>(waist);
+    map['ankles'] = Variable<double>(ankles);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    return map;
+  }
+
+  PoseTemplatesCompanion toCompanion(bool nullToAbsent) {
+    return PoseTemplatesCompanion(
+      id: Value(id),
+      photoPath: Value(photoPath),
+      neck: Value(neck),
+      waist: Value(waist),
+      ankles: Value(ankles),
+      createdAt: Value(createdAt),
+    );
+  }
+
+  factory PoseTemplate.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return PoseTemplate(
+      id: serializer.fromJson<String>(json['id']),
+      photoPath: serializer.fromJson<String>(json['photoPath']),
+      neck: serializer.fromJson<double>(json['neck']),
+      waist: serializer.fromJson<double>(json['waist']),
+      ankles: serializer.fromJson<double>(json['ankles']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'photoPath': serializer.toJson<String>(photoPath),
+      'neck': serializer.toJson<double>(neck),
+      'waist': serializer.toJson<double>(waist),
+      'ankles': serializer.toJson<double>(ankles),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+    };
+  }
+
+  PoseTemplate copyWith({
+    String? id,
+    String? photoPath,
+    double? neck,
+    double? waist,
+    double? ankles,
+    DateTime? createdAt,
+  }) => PoseTemplate(
+    id: id ?? this.id,
+    photoPath: photoPath ?? this.photoPath,
+    neck: neck ?? this.neck,
+    waist: waist ?? this.waist,
+    ankles: ankles ?? this.ankles,
+    createdAt: createdAt ?? this.createdAt,
+  );
+  PoseTemplate copyWithCompanion(PoseTemplatesCompanion data) {
+    return PoseTemplate(
+      id: data.id.present ? data.id.value : this.id,
+      photoPath: data.photoPath.present ? data.photoPath.value : this.photoPath,
+      neck: data.neck.present ? data.neck.value : this.neck,
+      waist: data.waist.present ? data.waist.value : this.waist,
+      ankles: data.ankles.present ? data.ankles.value : this.ankles,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PoseTemplate(')
+          ..write('id: $id, ')
+          ..write('photoPath: $photoPath, ')
+          ..write('neck: $neck, ')
+          ..write('waist: $waist, ')
+          ..write('ankles: $ankles, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(id, photoPath, neck, waist, ankles, createdAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is PoseTemplate &&
+          other.id == this.id &&
+          other.photoPath == this.photoPath &&
+          other.neck == this.neck &&
+          other.waist == this.waist &&
+          other.ankles == this.ankles &&
+          other.createdAt == this.createdAt);
+}
+
+class PoseTemplatesCompanion extends UpdateCompanion<PoseTemplate> {
+  final Value<String> id;
+  final Value<String> photoPath;
+  final Value<double> neck;
+  final Value<double> waist;
+  final Value<double> ankles;
+  final Value<DateTime> createdAt;
+  final Value<int> rowid;
+  const PoseTemplatesCompanion({
+    this.id = const Value.absent(),
+    this.photoPath = const Value.absent(),
+    this.neck = const Value.absent(),
+    this.waist = const Value.absent(),
+    this.ankles = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  PoseTemplatesCompanion.insert({
+    required String id,
+    required String photoPath,
+    required double neck,
+    required double waist,
+    required double ankles,
+    required DateTime createdAt,
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       photoPath = Value(photoPath),
+       neck = Value(neck),
+       waist = Value(waist),
+       ankles = Value(ankles),
+       createdAt = Value(createdAt);
+  static Insertable<PoseTemplate> custom({
+    Expression<String>? id,
+    Expression<String>? photoPath,
+    Expression<double>? neck,
+    Expression<double>? waist,
+    Expression<double>? ankles,
+    Expression<DateTime>? createdAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (photoPath != null) 'photo_path': photoPath,
+      if (neck != null) 'neck': neck,
+      if (waist != null) 'waist': waist,
+      if (ankles != null) 'ankles': ankles,
+      if (createdAt != null) 'created_at': createdAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  PoseTemplatesCompanion copyWith({
+    Value<String>? id,
+    Value<String>? photoPath,
+    Value<double>? neck,
+    Value<double>? waist,
+    Value<double>? ankles,
+    Value<DateTime>? createdAt,
+    Value<int>? rowid,
+  }) {
+    return PoseTemplatesCompanion(
+      id: id ?? this.id,
+      photoPath: photoPath ?? this.photoPath,
+      neck: neck ?? this.neck,
+      waist: waist ?? this.waist,
+      ankles: ankles ?? this.ankles,
+      createdAt: createdAt ?? this.createdAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (photoPath.present) {
+      map['photo_path'] = Variable<String>(photoPath.value);
+    }
+    if (neck.present) {
+      map['neck'] = Variable<double>(neck.value);
+    }
+    if (waist.present) {
+      map['waist'] = Variable<double>(waist.value);
+    }
+    if (ankles.present) {
+      map['ankles'] = Variable<double>(ankles.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PoseTemplatesCompanion(')
+          ..write('id: $id, ')
+          ..write('photoPath: $photoPath, ')
+          ..write('neck: $neck, ')
+          ..write('waist: $waist, ')
+          ..write('ankles: $ankles, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
   late final $ItemsTable items = $ItemsTable(this);
   late final $OutfitsTable outfits = $OutfitsTable(this);
   late final $OutfitItemsTable outfitItems = $OutfitItemsTable(this);
+  late final $PoseTemplatesTable poseTemplates = $PoseTemplatesTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -1364,6 +1872,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     items,
     outfits,
     outfitItems,
+    poseTemplates,
   ];
   @override
   StreamQueryUpdateRules get streamUpdateRules => const StreamQueryUpdateRules([
@@ -1388,6 +1897,8 @@ typedef $$ItemsTableCreateCompanionBuilder = ItemsCompanion Function({
   Value<int?> dominantColor,
   required String photoPath,
   Value<String?> cutoutPath,
+  Value<double?> cropTop,
+  Value<double?> cropBottom,
   Value<bool> favorite,
   Value<bool> archived,
   required DateTime createdAt,
@@ -1404,6 +1915,8 @@ typedef $$ItemsTableUpdateCompanionBuilder = ItemsCompanion Function({
   Value<int?> dominantColor,
   Value<String> photoPath,
   Value<String?> cutoutPath,
+  Value<double?> cropTop,
+  Value<double?> cropBottom,
   Value<bool> favorite,
   Value<bool> archived,
   Value<DateTime> createdAt,
@@ -1492,6 +2005,16 @@ class $$ItemsTableFilterComposer extends Composer<_$AppDatabase, $ItemsTable> {
 
   ColumnFilters<String> get cutoutPath => $composableBuilder(
     column: $table.cutoutPath,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get cropTop => $composableBuilder(
+    column: $table.cropTop,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get cropBottom => $composableBuilder(
+    column: $table.cropBottom,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -1595,6 +2118,16 @@ class $$ItemsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<double> get cropTop => $composableBuilder(
+    column: $table.cropTop,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get cropBottom => $composableBuilder(
+    column: $table.cropBottom,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<bool> get favorite => $composableBuilder(
     column: $table.favorite,
     builder: (column) => ColumnOrderings(column),
@@ -1651,6 +2184,14 @@ class $$ItemsTableAnnotationComposer
 
   GeneratedColumn<String> get cutoutPath => $composableBuilder(
     column: $table.cutoutPath,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<double> get cropTop =>
+      $composableBuilder(column: $table.cropTop, builder: (column) => column);
+
+  GeneratedColumn<double> get cropBottom => $composableBuilder(
+    column: $table.cropBottom,
     builder: (column) => column,
   );
 
@@ -1727,6 +2268,8 @@ class $$ItemsTableTableManager
                 Value<int?> dominantColor = const Value.absent(),
                 Value<String> photoPath = const Value.absent(),
                 Value<String?> cutoutPath = const Value.absent(),
+                Value<double?> cropTop = const Value.absent(),
+                Value<double?> cropBottom = const Value.absent(),
                 Value<bool> favorite = const Value.absent(),
                 Value<bool> archived = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
@@ -1742,6 +2285,8 @@ class $$ItemsTableTableManager
                 dominantColor: dominantColor,
                 photoPath: photoPath,
                 cutoutPath: cutoutPath,
+                cropTop: cropTop,
+                cropBottom: cropBottom,
                 favorite: favorite,
                 archived: archived,
                 createdAt: createdAt,
@@ -1759,6 +2304,8 @@ class $$ItemsTableTableManager
                 Value<int?> dominantColor = const Value.absent(),
                 required String photoPath,
                 Value<String?> cutoutPath = const Value.absent(),
+                Value<double?> cropTop = const Value.absent(),
+                Value<double?> cropBottom = const Value.absent(),
                 Value<bool> favorite = const Value.absent(),
                 Value<bool> archived = const Value.absent(),
                 required DateTime createdAt,
@@ -1774,6 +2321,8 @@ class $$ItemsTableTableManager
                 dominantColor: dominantColor,
                 photoPath: photoPath,
                 cutoutPath: cutoutPath,
+                cropTop: cropTop,
+                cropBottom: cropBottom,
                 favorite: favorite,
                 archived: archived,
                 createdAt: createdAt,
@@ -2474,6 +3023,234 @@ typedef $$OutfitItemsTableProcessedTableManager =
       OutfitItem,
       PrefetchHooks Function({bool outfitId, bool itemId})
     >;
+typedef $$PoseTemplatesTableCreateCompanionBuilder =
+    PoseTemplatesCompanion Function({
+      required String id,
+      required String photoPath,
+      required double neck,
+      required double waist,
+      required double ankles,
+      required DateTime createdAt,
+      Value<int> rowid,
+    });
+typedef $$PoseTemplatesTableUpdateCompanionBuilder =
+    PoseTemplatesCompanion Function({
+      Value<String> id,
+      Value<String> photoPath,
+      Value<double> neck,
+      Value<double> waist,
+      Value<double> ankles,
+      Value<DateTime> createdAt,
+      Value<int> rowid,
+    });
+
+class $$PoseTemplatesTableFilterComposer
+    extends Composer<_$AppDatabase, $PoseTemplatesTable> {
+  $$PoseTemplatesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get photoPath => $composableBuilder(
+    column: $table.photoPath,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get neck => $composableBuilder(
+    column: $table.neck,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get waist => $composableBuilder(
+    column: $table.waist,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get ankles => $composableBuilder(
+    column: $table.ankles,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$PoseTemplatesTableOrderingComposer
+    extends Composer<_$AppDatabase, $PoseTemplatesTable> {
+  $$PoseTemplatesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get photoPath => $composableBuilder(
+    column: $table.photoPath,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get neck => $composableBuilder(
+    column: $table.neck,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get waist => $composableBuilder(
+    column: $table.waist,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get ankles => $composableBuilder(
+    column: $table.ankles,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$PoseTemplatesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $PoseTemplatesTable> {
+  $$PoseTemplatesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get photoPath =>
+      $composableBuilder(column: $table.photoPath, builder: (column) => column);
+
+  GeneratedColumn<double> get neck =>
+      $composableBuilder(column: $table.neck, builder: (column) => column);
+
+  GeneratedColumn<double> get waist =>
+      $composableBuilder(column: $table.waist, builder: (column) => column);
+
+  GeneratedColumn<double> get ankles =>
+      $composableBuilder(column: $table.ankles, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+}
+
+class $$PoseTemplatesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $PoseTemplatesTable,
+          PoseTemplate,
+          $$PoseTemplatesTableFilterComposer,
+          $$PoseTemplatesTableOrderingComposer,
+          $$PoseTemplatesTableAnnotationComposer,
+          $$PoseTemplatesTableCreateCompanionBuilder,
+          $$PoseTemplatesTableUpdateCompanionBuilder,
+          (
+            PoseTemplate,
+            BaseReferences<_$AppDatabase, $PoseTemplatesTable, PoseTemplate>,
+          ),
+          PoseTemplate,
+          PrefetchHooks Function()
+        > {
+  $$PoseTemplatesTableTableManager(_$AppDatabase db, $PoseTemplatesTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$PoseTemplatesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$PoseTemplatesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$PoseTemplatesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> photoPath = const Value.absent(),
+                Value<double> neck = const Value.absent(),
+                Value<double> waist = const Value.absent(),
+                Value<double> ankles = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => PoseTemplatesCompanion(
+                id: id,
+                photoPath: photoPath,
+                neck: neck,
+                waist: waist,
+                ankles: ankles,
+                createdAt: createdAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String photoPath,
+                required double neck,
+                required double waist,
+                required double ankles,
+                required DateTime createdAt,
+                Value<int> rowid = const Value.absent(),
+              }) => PoseTemplatesCompanion.insert(
+                id: id,
+                photoPath: photoPath,
+                neck: neck,
+                waist: waist,
+                ankles: ankles,
+                createdAt: createdAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$PoseTemplatesTable, PoseTemplate>(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $PoseTemplatesTable,
+                    PoseTemplate
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$PoseTemplatesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $PoseTemplatesTable,
+      PoseTemplate,
+      $$PoseTemplatesTableFilterComposer,
+      $$PoseTemplatesTableOrderingComposer,
+      $$PoseTemplatesTableAnnotationComposer,
+      $$PoseTemplatesTableCreateCompanionBuilder,
+      $$PoseTemplatesTableUpdateCompanionBuilder,
+      (
+        PoseTemplate,
+        BaseReferences<_$AppDatabase, $PoseTemplatesTable, PoseTemplate>,
+      ),
+      PoseTemplate,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -2484,4 +3261,6 @@ class $AppDatabaseManager {
       $$OutfitsTableTableManager(_db, _db.outfits);
   $$OutfitItemsTableTableManager get outfitItems =>
       $$OutfitItemsTableTableManager(_db, _db.outfitItems);
+  $$PoseTemplatesTableTableManager get poseTemplates =>
+      $$PoseTemplatesTableTableManager(_db, _db.poseTemplates);
 }

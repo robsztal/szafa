@@ -17,33 +17,26 @@ class ImageStore {
   final Directory root;
   final CompressImage compress;
 
-  static const _photoSide = 900; // zdjęcie 3:4 ma wtedy 900×1200
-  static const _thumbSide = 480; // kafelek ok. 160 pt na ekranie 3x
+  static const _poseSide = 1080;
 
-  String _photoPath(String id) => 'items/$id.jpg';
-  String _thumbPath(String id) => 'items/${id}_thumb.jpg';
+  File file(String relativePath) => File(p.join(root.path, relativePath));
 
-  File photo(String relativePath) => File(p.join(root.path, relativePath));
-  File thumb(String id) => photo(_thumbPath(id));
-
-  /// Zapisuje zdjęcie i miniaturę, zwraca ścieżkę zdjęcia.
-  Future<String> save(String id, String sourcePath) async {
-    final path = _photoPath(id);
-    await photo(path).parent.create(recursive: true);
+  /// Zapisuje zdjęcie sylwetki i zwraca jego ścieżkę względną.
+  Future<String> savePose(String id, String sourcePath) async {
+    final path = 'poses/$id.jpg';
+    await file(path).parent.create(recursive: true);
     try {
-      await compress(sourcePath, photo(path).path, _photoSide);
-      await compress(sourcePath, thumb(id).path, _thumbSide);
+      await compress(sourcePath, file(path).path, _poseSide);
     } catch (_) {
-      await delete(id);
+      await delete(path);
       rethrow;
     }
     return path;
   }
 
-  Future<void> delete(String id) async {
-    for (final file in [photo(_photoPath(id)), thumb(id)]) {
-      if (await file.exists()) await file.delete();
-    }
+  Future<void> delete(String relativePath) async {
+    final target = file(relativePath);
+    if (await target.exists()) await target.delete();
   }
 }
 

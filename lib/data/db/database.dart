@@ -26,6 +26,11 @@ class Items extends Table {
   /// Ścieżki zdjęć są względne: iOS zmienia katalog aplikacji po aktualizacji.
   TextColumn get photoPath => text()();
   TextColumn get cutoutPath => text().nullable()();
+
+  /// Pasek zdjęcia sylwetki zajęty przez rzecz (ułamki wysokości kadru).
+  /// Null: zwykłe zdjęcie, którego nie da się założyć na sylwetkę.
+  RealColumn get cropTop => real().nullable()();
+  RealColumn get cropBottom => real().nullable()();
   BoolColumn get favorite => boolean().withDefault(const Constant(false))();
 
   /// Rzeczy archiwizujemy zamiast kasować.
@@ -57,17 +62,37 @@ class OutfitItems extends Table {
   Set<Column> get primaryKey => {outfitId, slot};
 }
 
-@DriftDatabase(tables: [Items, Outfits, OutfitItems])
+/// Zdjęcie bazowe z liniami podziału. Obowiązuje najnowsze.
+class PoseTemplates extends Table {
+  TextColumn get id => text()();
+  TextColumn get photoPath => text()();
+  RealColumn get neck => real()();
+  RealColumn get waist => real()();
+  RealColumn get ankles => real()();
+  DateTimeColumn get createdAt => dateTime()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+@DriftDatabase(tables: [Items, Outfits, OutfitItems, PoseTemplates])
 class AppDatabase extends _$AppDatabase {
   AppDatabase(super.e);
 
   AppDatabase.file(File file) : super(NativeDatabase.createInBackground(file));
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
+    onUpgrade: (m, from, to) async {
+      if (from < 2) {
+        await m.addColumn(items, items.cropTop);
+        await m.addColumn(items, items.cropBottom);
+        await m.createTable(poseTemplates);
+      }
+    },
     beforeOpen: (details) => customStatement('PRAGMA foreign_keys = ON'),
   );
 }
