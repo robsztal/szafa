@@ -30,6 +30,45 @@ class _BodyStackState extends ConsumerState<BodyStack> {
 
   final _controllers = {for (final lane in _lanes) lane: PageController()};
 
+  /// Id wybranej rzeczy; brak wpisu oznacza ubranie ze zdjęcia bazowego.
+  final _selected = <Slot, String>{};
+
+  @override
+  void didUpdateWidget(BodyStack oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (identical(oldWidget.items, widget.items)) return;
+    // Dodanie lub archiwizacja przesuwa strony, a wybór ma zostać ten sam.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      for (final lane in _lanes) {
+        final controller = _controllers[lane]!;
+        final page = _selectedPage(lane);
+        if (page == 0) _selected.remove(lane);
+        if (controller.hasClients && controller.page != page) {
+          controller.jumpToPage(page);
+        }
+      }
+      setState(() {});
+    });
+  }
+
+  /// 0, gdy nic nie wybrano albo rzeczy już nie ma.
+  int _selectedPage(Slot lane) =>
+      _itemsIn(lane).indexWhere((item) => item.id == _selected[lane]) + 1;
+
+  void _onPageChanged(Slot lane, int page) {
+    final id = page == 0 ? null : _itemsIn(lane)[page - 1].id;
+    if (id == _selected[lane]) return;
+    HapticFeedback.selectionClick();
+    setState(() {
+      if (id == null) {
+        _selected.remove(lane);
+      } else {
+        _selected[lane] = id;
+      }
+    });
+  }
+
   @override
   void dispose() {
     for (final controller in _controllers.values) {
@@ -95,7 +134,9 @@ class _BodyStackState extends ConsumerState<BodyStack> {
                 child: _LaneGestures(
                   label: lane.label,
                   controller: _controllers[lane]!,
+                  page: _selectedPage(lane),
                   pages: byLane[lane]!.length + 1,
+                  onPageChanged: (page) => _onPageChanged(lane, page),
                 ),
               ),
           ],
@@ -191,28 +232,25 @@ class _Strip extends StatelessWidget {
   }
 }
 
-class _LaneGestures extends StatefulWidget {
+class _LaneGestures extends StatelessWidget {
   const _LaneGestures({
     required this.label,
     required this.controller,
+    required this.page,
     required this.pages,
+    required this.onPageChanged,
   });
 
   final String label;
   final PageController controller;
+  final int page;
   final int pages;
-
-  @override
-  State<_LaneGestures> createState() => _LaneGesturesState();
-}
-
-class _LaneGesturesState extends State<_LaneGestures> {
-  int _page = 0;
+  final ValueChanged<int> onPageChanged;
 
   String _value(int page) =>
-      page == 0 ? 'Zdjęcie bazowe' : '$page z ${widget.pages - 1}';
+      page == 0 ? 'Zdjęcie bazowe' : '$page z ${pages - 1}';
 
-  void _go(int page) => widget.controller.animateToPage(
+  void _go(int page) => controller.animateToPage(
     page,
     duration: const Duration(milliseconds: 250),
     curve: Curves.easeOut,
@@ -220,27 +258,24 @@ class _LaneGesturesState extends State<_LaneGestures> {
 
   @override
   Widget build(BuildContext context) {
-    final hasNext = _page < widget.pages - 1;
-    final hasPrevious = _page > 0;
+    final hasNext = page < pages - 1;
+    final hasPrevious = page > 0;
     return Semantics(
       container: true,
-      label: widget.label,
-      value: _value(_page),
-      increasedValue: hasNext ? _value(_page + 1) : null,
-      decreasedValue: hasPrevious ? _value(_page - 1) : null,
-      onIncrease: hasNext ? () => _go(_page + 1) : null,
-      onDecrease: hasPrevious ? () => _go(_page - 1) : null,
+      label: label,
+      value: _value(page),
+      increasedValue: hasNext ? _value(page + 1) : null,
+      decreasedValue: hasPrevious ? _value(page - 1) : null,
+      onIncrease: hasNext ? () => _go(page + 1) : null,
+      onDecrease: hasPrevious ? () => _go(page - 1) : null,
       excludeSemantics: true,
       child: Stack(
         fit: StackFit.expand,
         children: [
           PageView.builder(
-            controller: widget.controller,
-            itemCount: widget.pages,
-            onPageChanged: (page) {
-              HapticFeedback.selectionClick();
-              setState(() => _page = page);
-            },
+            controller: controller,
+            itemCount: pages,
+            onPageChanged: onPageChanged,
             itemBuilder: (context, index) => const SizedBox.expand(),
           ),
           Align(
@@ -254,7 +289,7 @@ class _LaneGesturesState extends State<_LaneGestures> {
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: Text(
-                  '${widget.label.toUpperCase()} $_page/${widget.pages - 1}',
+                  '${label.toUpperCase()} $page/${pages - 1}',
                   textScaler: TextScaler.noScaling,
                   style: AppTypography.label.copyWith(color: Colors.white),
                 ),

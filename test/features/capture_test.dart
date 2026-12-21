@@ -48,12 +48,23 @@ void main() {
     await tap(tester, find.text('SUKIENKA / KOMBINEZON'));
     await tap(tester, find.text('GÓRA'));
     await tap(tester, find.text('BUTY'));
+    await tap(tester, find.text('Dalej'));
+
+    // Kolor jest osobny dla każdej rzeczy, a styl i pora roku wspólne.
+    await tap(tester, find.byTooltip('Czerwony').first);
+    await tap(tester, find.byTooltip('Czarny').last);
+    await tap(tester, find.text('ZIMA'));
     await tap(tester, find.text('Dodaj do szafy'));
 
     expect(repository.items.map((i) => i.slots), [
       {Slot.feet},
       {Slot.top},
     ]);
+    expect(repository.items.map((i) => i.colors), [
+      {ItemColor.black},
+      {ItemColor.red},
+    ]);
+    expect(repository.items.every((i) => i.seasons.length == 1), isTrue);
     expect(find.text('DODANO: 2'), findsOneWidget);
   });
 
@@ -62,6 +73,7 @@ void main() {
     await pumpApp(tester, repository: repository);
     await openLines(tester);
     await tap(tester, find.text('DÓŁ'));
+    await tap(tester, find.text('Dalej'));
 
     await tap(tester, find.text('Dodaj do szafy'));
     expect(find.textContaining('Nie udało się zapisać'), findsOneWidget);
@@ -88,6 +100,9 @@ void main() {
 
     await pumpApp(tester, repository: FakeItemsRepository(withTemplate: true));
     await openLines(tester);
+    expect(tester.takeException(), isNull);
+    await tap(tester, find.text('GÓRA'));
+    await tap(tester, find.text('Dalej'));
     expect(tester.takeException(), isNull);
   });
 

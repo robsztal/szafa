@@ -37,3 +37,7 @@ final itemsProvider = StreamProvider<List<Item>>(
 final templateProvider = StreamProvider<PoseTemplate?>(
   (ref) => ref.watch(itemsRepositoryProvider).watchTemplate(),
 );
+
+final archivedItemsProvider = StreamProvider<List<Item>>(
+  (ref) => ref.watch(itemsRepositoryProvider).watchAll(archived: true),
+);

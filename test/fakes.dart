@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:drift/drift.dart' show Value;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:szafa/app/app.dart';
@@ -8,6 +9,7 @@ import 'package:szafa/data/db/database.dart';
 import 'package:szafa/data/providers.dart';
 import 'package:szafa/data/repositories/items_repository.dart';
 import 'package:szafa/domain/body.dart';
+import 'package:szafa/domain/item_tags.dart';
 import 'package:szafa/features/capture/photo_source.dart';
 
 /// Szafa w pamięci; pierwsze [failures] zapisów rzeczy kończy się błędem.
@@ -33,10 +35,42 @@ class FakeItemsRepository implements ItemsRepository {
   }
 
   @override
-  Stream<List<Item>> watchAll() async* {
-    yield List.of(items);
-    yield* _changes.stream.map((_) => List.of(items));
+  Stream<List<Item>> watchAll({bool archived = false}) async* {
+    List<Item> current() => [
+      for (final item in items)
+        if (item.archived == archived) item,
+    ];
+    yield current();
+    yield* _changes.stream.map((_) => current());
   }
+
+  void _replace(String id, Item Function(Item) change) {
+    final index = items.indexWhere((item) => item.id == id);
+    items[index] = change(items[index]);
+    _changes.add(null);
+  }
+
+  @override
+  Future<void> update(
+    String id,
+    ItemTags tags, {
+    double? cropTop,
+    double? cropBottom,
+  }) async => _replace(
+    id,
+    (item) => item.copyWith(
+      name: Value(tags.name),
+      styles: tags.styles,
+      seasons: tags.seasons,
+      colors: tags.colors,
+      cropTop: Value(cropTop),
+      cropBottom: Value(cropBottom),
+    ),
+  );
+
+  @override
+  Future<void> setArchived(String id, {required bool archived}) async =>
+      _replace(id, (item) => item.copyWith(archived: archived));
 
   @override
   Stream<PoseTemplate?> watchTemplate() async* {
@@ -54,21 +88,22 @@ class FakeItemsRepository implements ItemsRepository {
   Future<void> addFromPose(
     String photoPath,
     BodyLines lines,
-    Set<Piece> pieces,
+    Map<Piece, ItemTags> pieces,
   ) async {
     if (failures > 0) {
       failures--;
       throw const FileSystemException('brak miejsca');
     }
-    for (final piece in pieces) {
+    for (final MapEntry(key: piece, value: tags) in pieces.entries) {
       items.insert(
         0,
         Item(
           id: '${items.length}',
           slots: piece.slots,
-          styles: const {},
-          seasons: const {},
-          colors: const {},
+          name: tags.name,
+          styles: tags.styles,
+          seasons: tags.seasons,
+          colors: tags.colors,
           photoPath: photoPath,
           cropTop: piece.start(lines),
           cropBottom: piece.end(lines),

@@ -7,7 +7,9 @@ import '../../app/theme/app_colors.dart';
 import '../../app/theme/app_typography.dart';
 import '../../data/providers.dart';
 import '../../domain/body.dart';
+import '../../shared/widgets/lines_editor.dart';
 import '../../shared/widgets/tag_chip.dart';
+import 'tags_screen.dart';
 
 /// Linie podziału na zdjęciu sylwetki i wybór rzeczy do zapisania.
 ///
@@ -45,19 +47,44 @@ class _LinesScreenState extends ConsumerState<LinesScreen> {
     _pieces.add(piece);
   });
 
-  Future<void> _save() async {
+  /// Fragmenty, które nie trafią do szafy.
+  List<(double, double)> get _dimmed {
+    if (_pieces.isEmpty) return const [];
+    final bounds = [0.0, _lines.neck, _lines.waist, _lines.ankles, 1.0];
+    return [
+      for (var i = 0; i < bounds.length - 1; i++)
+        if (!_pieces.any(
+          (p) => bounds[i] >= p.start(_lines) && bounds[i] < p.end(_lines),
+        ))
+          (bounds[i], bounds[i + 1]),
+    ];
+  }
+
+  Future<void> _next() async {
+    final saved = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (context) => TagsScreen(
+          photoPath: widget.photoPath,
+          lines: _lines,
+          pieces: _pieces,
+        ),
+      ),
+    );
+    if ((saved ?? false) && mounted) {
+      Navigator.of(context).pop(_pieces.length);
+    }
+  }
+
+  Future<void> _saveBase() async {
     setState(() {
       _saving = true;
       _failed = false;
     });
-    final repository = ref.read(itemsRepositoryProvider);
     try {
-      if (widget.isBase) {
-        await repository.saveTemplate(widget.photoPath, _lines);
-      } else {
-        await repository.addFromPose(widget.photoPath, _lines, _pieces);
-      }
-      if (mounted) Navigator.of(context).pop(_pieces.length);
+      await ref
+          .read(itemsRepositoryProvider)
+          .saveTemplate(widget.photoPath, _lines);
+      if (mounted) Navigator.of(context).pop(0);
     } on Exception {
       if (!mounted) return;
       setState(() {
@@ -70,7 +97,7 @@ class _LinesScreenState extends ConsumerState<LinesScreen> {
   @override
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
-    final canSave = !_saving && (widget.isBase || _pieces.isNotEmpty);
+    final canContinue = !_saving && (widget.isBase || _pieces.isNotEmpty);
 
     return PopScope(
       canPop: !_saving,
@@ -106,11 +133,27 @@ class _LinesScreenState extends ConsumerState<LinesScreen> {
                     aspectRatio: poseAspectRatio,
                     child: ClipRRect(
                       borderRadius: BorderRadius.circular(24),
-                      child: _LinesEditor(
+                      child: LinesEditor(
                         photo: File(widget.photoPath),
-                        lines: _lines,
-                        pieces: widget.isBase ? null : _pieces,
-                        onChanged: (lines) => setState(() => _lines = lines),
+                        lines: [
+                          EditorLine(
+                            'Szyja',
+                            _lines.neck,
+                            (y) => setState(() => _lines = _lines.moveNeck(y)),
+                          ),
+                          EditorLine(
+                            'Pas',
+                            _lines.waist,
+                            (y) => setState(() => _lines = _lines.moveWaist(y)),
+                          ),
+                          EditorLine(
+                            'Kostki',
+                            _lines.ankles,
+                            (y) =>
+                                setState(() => _lines = _lines.moveAnkles(y)),
+                          ),
+                        ],
+                        dimmed: _dimmed,
                       ),
                     ),
                   ),
@@ -151,7 +194,9 @@ class _LinesScreenState extends ConsumerState<LinesScreen> {
                     SizedBox(
                       width: double.infinity,
                       child: FilledButton(
-                        onPressed: canSave ? _save : null,
+                        onPressed: canContinue
+                            ? (widget.isBase ? _saveBase : _next)
+                            : null,
                         style: FilledButton.styleFrom(
                           minimumSize: const Size.fromHeight(52),
                         ),
@@ -162,7 +207,7 @@ class _LinesScreenState extends ConsumerState<LinesScreen> {
                               ? 'Ustaw jako bazę'
                               : _pieces.isEmpty
                               ? 'Wybierz, co zapisać'
-                              : 'Dodaj do szafy',
+                              : 'Dalej',
                         ),
                       ),
                     ),
@@ -171,129 +216,6 @@ class _LinesScreenState extends ConsumerState<LinesScreen> {
               ),
             ],
           ),
-        ),
-      ),
-    );
-  }
-}
-
-class _LinesEditor extends StatelessWidget {
-  const _LinesEditor({
-    required this.photo,
-    required this.lines,
-    required this.pieces,
-    required this.onChanged,
-  });
-
-  final File photo;
-  final BodyLines lines;
-
-  /// Wybrane fragmenty; reszta jest przyciemniona. Null: bez wyboru.
-  final Set<Piece>? pieces;
-  final ValueChanged<BodyLines> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final bounds = [0.0, lines.neck, lines.waist, lines.ankles, 1.0];
-    bool included(double start) =>
-        pieces == null ||
-        pieces!.isEmpty ||
-        pieces!.any((p) => start >= p.start(lines) && start < p.end(lines));
-
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final height = constraints.maxHeight;
-
-        Widget line(String label, double y, BodyLines Function(double) move) =>
-            Positioned(
-              left: 0,
-              right: 0,
-              top: y * height - 22,
-              height: 44,
-              child: _LineHandle(
-                label: label,
-                position: y,
-                onMove: (delta) => onChanged(move(y + delta)),
-                frameHeight: height,
-              ),
-            );
-
-        return Stack(
-          fit: StackFit.expand,
-          children: [
-            Image.file(photo, fit: BoxFit.cover, semanticLabel: 'Zdjęcie'),
-            for (var i = 0; i < bounds.length - 1; i++)
-              if (!included(bounds[i]))
-                Positioned(
-                  left: 0,
-                  right: 0,
-                  top: bounds[i] * height,
-                  height: (bounds[i + 1] - bounds[i]) * height,
-                  child: const ColoredBox(color: Colors.black54),
-                ),
-            line('Szyja', lines.neck, lines.moveNeck),
-            line('Pas', lines.waist, lines.moveWaist),
-            line('Kostki', lines.ankles, lines.moveAnkles),
-          ],
-        );
-      },
-    );
-  }
-}
-
-class _LineHandle extends StatelessWidget {
-  const _LineHandle({
-    required this.label,
-    required this.position,
-    required this.onMove,
-    required this.frameHeight,
-  });
-
-  final String label;
-  final double position;
-  final double frameHeight;
-
-  /// Przesunięcie jako ułamek wysokości kadru.
-  final ValueChanged<double> onMove;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = AppColors.of(context);
-    return Semantics(
-      container: true,
-      label: 'Linia: $label',
-      value: '${(position * 100).round()}%',
-      increasedValue: '${(position * 100).round() + 1}%',
-      decreasedValue: '${(position * 100).round() - 1}%',
-      onIncrease: () => onMove(0.01),
-      onDecrease: () => onMove(-0.01),
-      excludeSemantics: true,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onVerticalDragUpdate: (d) => onMove(d.delta.dy / frameHeight),
-        child: Stack(
-          alignment: Alignment.center,
-          children: [
-            Container(height: 2, color: colors.accent),
-            Positioned(
-              right: 8,
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 5,
-                ),
-                decoration: BoxDecoration(
-                  color: colors.accent,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Text(
-                  label.toUpperCase(),
-                  textScaler: TextScaler.noScaling,
-                  style: AppTypography.label.copyWith(color: colors.onAccent),
-                ),
-              ),
-            ),
-          ],
         ),
       ),
     );

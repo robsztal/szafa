@@ -137,7 +137,7 @@ Słowniki stylów i kolorów jako stałe w kodzie (bez edycji przez użytkownika
 1. Aparat pokazuje półprzezroczyste zdjęcie bazowe; użytkownik staje w tej samej pozie. Samowyzwalacz 10 / 3 / 0 s, przedni lub tylny aparat, lampa wyłączona.
 2. Wybór, co zapisać: góra, dół, buty albo sukienka / kombinezon. Z jednego zdjęcia może powstać kilka rzeczy.
 3. Linie można przesunąć dla danej rzeczy (np. długi płaszcz).
-4. Szybki formularz tagów: styl → pora roku → kolor, nazwa opcjonalna. *(był w Etapie 1, w prototypie wyłączony, do przywrócenia)*
+4. Szybki formularz tagów: styl → pora roku → kolor, wszystko opcjonalne. Styl i pora roku są wspólne dla całego zdjęcia, kolor osobny dla każdej rzeczy; nazwę nadaje się w edycji.
 
 ### 3.3 Kreator outfitu (główny ekran)
 - Cała sylwetka w kadrze 9:16, złożona z pasków zdjęć na zdjęciu bazowym.
@@ -208,7 +208,7 @@ packages/
 | 0 | Setup: `flutter create`, go_router, Riverpod, fonty, motyw (tokeny) | ✅ iPhone (Android na końcu) |
 | 1 | Baza (drift), zapis zdjęć, aparat, formularz tagów | ✅ |
 | 2 | Prototyp: zdjęcie bazowe z liniami, nakładka i samowyzwalacz, przewijanie na sylwetce | ✅ pomysł potwierdzony na iPhonie |
-| 3 | Formularz tagów w nowym przepływie; Szafa: filtry, edycja (też linii), archiwizacja | Można porządkować i poprawiać |
+| 3 | Formularz tagów w nowym przepływie; Szafa: filtry, edycja (też linii), archiwizacja | ✅ |
 | 4 | Zapis looków i lista looków; tap → kafelki, kłódki, losowanie, filtry w kreatorze | MVP kompletne |
 | 5 | Jakość łączeń: wyrównanie zdjęcia do bazowego (ręcznie i detekcją pozy), wycinanie postaci z tła | Rękawy i różne tła przestają przeszkadzać |
 | 6 | Eksport/import ZIP, auto-kolor | Bezpieczeństwo danych |
