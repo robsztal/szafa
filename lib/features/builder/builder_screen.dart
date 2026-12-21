@@ -8,7 +8,7 @@ class BuilderScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) => const EmptyScreen(
     title: 'Kreator',
-    label: '0 rzeczy',
+    label: 'Wkrótce',
     message: 'Tu złożysz look z ubrań ze swojej szafy.',
   );
 }

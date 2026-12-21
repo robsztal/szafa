@@ -10,6 +10,12 @@ flutter pub get
 flutter run
 ```
 
+Po zmianie tabel w `lib/data/db/database.dart` wygeneruj kod bazy:
+
+```bash
+dart run build_runner build
+```
+
 ## Sprawdzenie
 
 ```bash

@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app/theme/app_colors.dart';
 import '../../app/theme/app_typography.dart';
+import 'screen_title.dart';
 import 'section_label.dart';
 
 /// Ekran z dużym nagłówkiem i pustym stanem.
@@ -11,13 +12,11 @@ class EmptyScreen extends StatelessWidget {
     required this.title,
     required this.label,
     required this.message,
-    this.leading,
   });
 
   final String title;
   final String label;
   final String message;
-  final Widget? leading;
 
   @override
   Widget build(BuildContext context) {
@@ -27,21 +26,7 @@ class EmptyScreen extends StatelessWidget {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(20, 24, 20, 24),
           children: [
-            if (leading != null) ...[
-              // Wyrównuje ikonę przycisku (z marginesem 12) do nagłówka.
-              Transform.translate(
-                offset: const Offset(-12, 0),
-                child: Align(alignment: Alignment.centerLeft, child: leading),
-              ),
-              const SizedBox(height: 16),
-            ],
-            Semantics(
-              header: true,
-              child: Text(
-                title,
-                style: AppTypography.title.copyWith(color: colors.ink),
-              ),
-            ),
+            ScreenTitle(title),
             const SizedBox(height: 32),
             Container(
               padding: const EdgeInsets.all(24),

@@ -30,6 +30,10 @@
 	<string>$(FLUTTER_BUILD_NUMBER)</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<key>NSCameraUsageDescription</key>
+	<string>Szafa używa aparatu, żeby robić zdjęcia Twoich ubrań. Zdjęcia zostają na telefonie.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Szafa korzysta ze zdjęć, które wybierzesz, żeby dodać ubrania. Zdjęcia zostają na telefonie.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

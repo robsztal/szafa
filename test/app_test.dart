@@ -1,10 +1,8 @@
 import 'dart:convert';
 
 import 'package:flutter/services.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:szafa/app/app.dart';
 import 'package:szafa/app/theme/app_colors.dart';
 import 'package:szafa/app/theme/app_typography.dart';
 import 'package:szafa/features/builder/builder_screen.dart';
@@ -12,12 +10,9 @@ import 'package:szafa/features/capture/capture_screen.dart';
 import 'package:szafa/features/looks/looks_screen.dart';
 import 'package:szafa/features/wardrobe/wardrobe_screen.dart';
 
-void main() {
-  Future<void> pumpApp(WidgetTester tester) async {
-    await tester.pumpWidget(const ProviderScope(child: SzafaApp()));
-    await tester.pumpAndSettle();
-  }
+import 'fakes.dart';
 
+void main() {
   testWidgets('fonty z motywu są w paczce aplikacji', (tester) async {
     final manifest =
         jsonDecode(await rootBundle.loadString('FontManifest.json')) as List;
