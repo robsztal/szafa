@@ -31,6 +31,10 @@ class PoseAnalyzer {
     return _recent[path] = _analyze(path);
   }
 
+  /// Zapamiętuje wynik policzony inaczej niż z samego zdjęcia.
+  void remember(String path, PoseAnalysis analysis) =>
+      _recent[path] = Future.value(analysis);
+
   Future<PoseAnalysis?> _analyze(String path) async {
     final Map<String, Object?>? result;
     try {
@@ -52,26 +56,38 @@ class PoseAnalyzer {
     };
     if (person == null) return PoseAnalysis(joints: joints);
 
-    final (pixels, withBounds) = await Isolate.run(() {
-      final arms = armWeights(joints, person, width, height);
-      final pixels = Uint8List(width * height * 4);
-      for (var i = 0; i < person.length; i++) {
-        pixels[i * 4] = person[i];
-        pixels[i * 4 + 1] = arms[i];
-        pixels[i * 4 + 3] = 255;
-      }
-      return (pixels, withMaskBounds(joints, person, width, height));
-    });
-    final image = await imageFromPixels(pixels, width, height);
-    try {
-      final png = await image.toByteData(format: ui.ImageByteFormat.png);
-      return PoseAnalysis(
-        joints: withBounds,
-        maskPng: png!.buffer.asUint8List(),
-      );
-    } finally {
-      image.dispose();
-    }
+    final (arms, withBounds) = await Isolate.run(
+      () => (
+        armWeights(joints, person, width, height),
+        withMaskBounds(joints, person, width, height),
+      ),
+    );
+    return PoseAnalysis(
+      joints: withBounds,
+      maskPng: await encodeMask(person, arms, width, height),
+    );
+  }
+}
+
+/// PNG z kryciem postaci i udziałem rąk, zob. [PoseAnalysis.maskPng].
+Future<Uint8List> encodeMask(
+  Uint8List person,
+  Uint8List arms,
+  int width,
+  int height,
+) async {
+  final pixels = Uint8List(width * height * 4);
+  for (var i = 0; i < person.length; i++) {
+    pixels[i * 4] = person[i];
+    pixels[i * 4 + 1] = arms[i];
+    pixels[i * 4 + 3] = 255;
+  }
+  final image = await imageFromPixels(pixels, width, height);
+  try {
+    final png = await image.toByteData(format: ui.ImageByteFormat.png);
+    return png!.buffer.asUint8List();
+  } finally {
+    image.dispose();
   }
 }
 

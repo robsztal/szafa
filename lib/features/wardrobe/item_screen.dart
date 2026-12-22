@@ -170,10 +170,8 @@ class _ItemScreenState extends ConsumerState<ItemScreen> {
                             ? null
                             : () => Navigator.of(context).push(
                                 MaterialPageRoute<void>(
-                                  builder: (context) => AlignScreen(
-                                    photoPath: item.photoPath,
-                                    base: base,
-                                  ),
+                                  builder: (context) =>
+                                      AlignScreen(item: item, base: base),
                                 ),
                               ),
                         icon: const Icon(Icons.accessibility_new),

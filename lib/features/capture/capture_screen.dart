@@ -11,7 +11,9 @@ import '../../app/theme/app_typography.dart';
 import '../../data/db/database.dart';
 import '../../data/providers.dart';
 import '../../domain/body.dart';
+import '../../shared/widgets/tag_chip.dart';
 import 'lines_screen.dart';
+import 'mirror_screen.dart';
 import 'photo_source.dart';
 import 'pose_guide.dart';
 
@@ -37,6 +39,9 @@ class _CaptureScreenState extends ConsumerState<CaptureScreen>
   bool _starting = false;
 
   int _delay = _delays.first;
+
+  /// Zdjęcie własnego odbicia: tylny aparat, telefon w dłoni.
+  bool _mirror = false;
   Timer? _countdown;
   int _secondsLeft = 0;
 
@@ -133,6 +138,16 @@ class _CaptureScreenState extends ConsumerState<CaptureScreen>
     if (mounted) await _startCamera();
   }
 
+  Future<void> _toggleMirror() async {
+    final toBack = !_mirror && _direction != CameraLensDirection.back;
+    setState(() {
+      _mirror = !_mirror;
+      // Telefon jest w dłoni, więc nie trzeba do nikogo wracać.
+      _delay = _mirror ? _delays.last : _delays.first;
+    });
+    if (toBack) await _flipCamera();
+  }
+
   void _cancelCountdown() {
     _countdown?.cancel();
     if (_countdown != null && mounted) setState(() => _countdown = null);
@@ -168,14 +183,24 @@ class _CaptureScreenState extends ConsumerState<CaptureScreen>
     if (_busy) return;
     setState(() => _busy = true);
     try {
-      final photo = await getPhoto();
+      var photo = await getPhoto();
       if (photo == null || !mounted) return;
+      if (_mirror) {
+        final original = photo;
+        photo = await Navigator.of(context).push<String>(
+          MaterialPageRoute(
+            builder: (context) => MirrorScreen(photoPath: original),
+          ),
+        );
+        if (photo == null || !mounted) return;
+      }
+      final prepared = photo;
       final template = ref.read(templateProvider).value;
       final isBase = template == null || _retakeBase;
       final saved = await Navigator.of(context).push<int>(
         MaterialPageRoute(
           builder: (context) => LinesScreen(
-            photoPath: photo,
+            photoPath: prepared,
             isBase: isBase,
             initialLines: template == null ? BodyLines.initial : template.lines,
           ),
@@ -216,6 +241,12 @@ class _CaptureScreenState extends ConsumerState<CaptureScreen>
               child: Row(
                 children: [
                   const CloseButton(),
+                  TagChip(
+                    label: 'Lustro',
+                    selected: _mirror,
+                    onTap: idle ? _toggleMirror : () {},
+                  ),
+                  const SizedBox(width: 12),
                   Expanded(
                     child: Semantics(
                       liveRegion: true,
@@ -224,6 +255,8 @@ class _CaptureScreenState extends ConsumerState<CaptureScreen>
                             ? 'ZDJĘCIE BAZOWE'
                             : _added > 0
                             ? 'DODANO: $_added'
+                            : _mirror
+                            ? 'PRZODEM, TELEFON PRZY TWARZY'
                             : 'STAŃ JAK NA NAKŁADCE',
                         textAlign: TextAlign.right,
                         style: AppTypography.label.copyWith(color: colors.ink),
@@ -248,9 +281,12 @@ class _CaptureScreenState extends ConsumerState<CaptureScreen>
                                       .file(template.photoPath),
                             // Podgląd z przodu jest lustrzany, a zapisane
                             // zdjęcie nie, więc nakładkę też odbijamy.
+                            // W lustrze jest tak samo.
                             mirrored:
+                                _mirror ||
                                 camera.description.lensDirection ==
-                                CameraLensDirection.front,
+                                    CameraLensDirection.front,
+                            mirrorPose: _mirror,
                             secondsLeft: counting ? _secondsLeft : null,
                           ),
                         )
@@ -325,7 +361,7 @@ class _CaptureScreenState extends ConsumerState<CaptureScreen>
                         ),
                         IconButton(
                           tooltip: 'Przełącz aparat',
-                          onPressed: idle && _cameras.length > 1
+                          onPressed: idle && !_mirror && _cameras.length > 1
                               ? _flipCamera
                               : null,
                           icon: const Icon(Icons.cameraswitch_outlined),
@@ -347,11 +383,13 @@ class _Overlay extends StatelessWidget {
   const _Overlay({
     required this.photo,
     required this.mirrored,
+    required this.mirrorPose,
     required this.secondsLeft,
   });
 
   final File? photo;
   final bool mirrored;
+  final bool mirrorPose;
   final int? secondsLeft;
 
   @override
@@ -360,7 +398,7 @@ class _Overlay extends StatelessWidget {
       fit: StackFit.expand,
       children: [
         if (photo == null)
-          const PoseGuide()
+          PoseGuide(mirror: mirrorPose)
         else
           Opacity(
             opacity: 0.4,

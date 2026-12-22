@@ -3,6 +3,8 @@ import 'dart:io';
 import 'package:flutter_image_compress/flutter_image_compress.dart';
 import 'package:path/path.dart' as p;
 
+import '../domain/pose.dart';
+
 /// Zapisuje JPEG tak, by krótszy bok miał najwyżej [shortSide] pikseli.
 typedef CompressImage = Future<void> Function(
   String source,
@@ -23,7 +25,9 @@ class ImageStore {
 
   /// Zapisuje zdjęcie sylwetki i zwraca jego ścieżkę względną.
   Future<String> savePose(String id, String sourcePath) async {
-    final path = 'poses/$id.jpg';
+    // Lustro zostaje w nazwie, bo takie zdjęcie inaczej się dopasowuje.
+    final mark = isMirrorPhoto(sourcePath) ? mirrorMark : '';
+    final path = 'poses/$id$mark.jpg';
     await file(path).parent.create(recursive: true);
     try {
       await compress(sourcePath, file(path).path, _poseSide);

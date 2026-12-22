@@ -10,6 +10,7 @@ import '../../data/db/database.dart';
 import '../../data/providers.dart';
 import '../../domain/body.dart';
 import '../../domain/pose.dart';
+import '../../domain/tags.dart';
 import '../../shared/widgets/lines_editor.dart';
 import '../../shared/widgets/tag_chip.dart';
 import 'tags_screen.dart';
@@ -60,12 +61,24 @@ class _LinesScreenState extends ConsumerState<LinesScreen> {
       // Te same miejsca na ciele, co na zdjęciu bazowym.
       final base = ref.read(templateProvider).value;
       final basePhoto = ref.read(posePhotosProvider).value?[base?.photoPath];
-      lines = basePhoto == null
-          ? null
-          : alignPose(
-              analysis.joints,
-              basePhoto.pose,
-            ).linesOnPhoto(widget.initialLines);
+      if (basePhoto == null) {
+        lines = null;
+      } else if (isMirrorPhoto(widget.photoPath) ||
+          isMirrorPhoto(basePhoto.path)) {
+        Placement section(Slot lane) =>
+            alignSection(analysis.joints, basePhoto.pose, lane);
+        final initial = widget.initialLines;
+        lines = BodyLines.ordered(
+          neck: section(Slot.top).toPhotoY(initial.neck),
+          waist: section(Slot.top).toPhotoY(initial.waist),
+          ankles: section(Slot.feet).toPhotoY(initial.ankles),
+        );
+      } else {
+        lines = alignPose(
+          analysis.joints,
+          basePhoto.pose,
+        ).linesOnPhoto(widget.initialLines);
+      }
     }
     if (lines case final lines?) setState(() => _lines = lines);
   }

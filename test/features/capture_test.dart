@@ -7,6 +7,7 @@ import 'package:szafa/domain/body.dart';
 import 'package:szafa/domain/pose.dart';
 import 'package:szafa/domain/tags.dart';
 import 'package:szafa/features/capture/lines_screen.dart';
+import 'package:szafa/features/capture/mirror_screen.dart';
 
 import '../fakes.dart';
 
@@ -168,6 +169,30 @@ void main() {
     expect(repository.items.map((i) => i.colors), [
       {ItemColor.black},
       {ItemColor.green},
+    ]);
+  });
+
+  testWidgets('zdjęcie z lustra ma podgląd i wybór wersji', (tester) async {
+    final repository = FakeItemsRepository(withTemplate: true);
+    await pumpApp(tester, repository: repository);
+
+    Future<void> add({required bool reflect}) async {
+      await tap(tester, find.byTooltip('Wybierz z galerii'));
+      expect(find.byType(MirrorScreen), findsOneWidget);
+      if (!reflect) await tap(tester, find.text('Odbij rękę'));
+      await tap(tester, find.text('Dalej'));
+      await tap(tester, find.text('GÓRA'));
+      await tap(tester, find.text('Dalej'));
+      await tap(tester, find.text('Dodaj do szafy'));
+    }
+
+    await tap(tester, find.byTooltip('Dodaj ubranie'));
+    await tap(tester, find.text('LUSTRO'));
+    await add(reflect: true);
+    await add(reflect: false);
+    expect(repository.items.map((i) => i.photoPath), [
+      'odwrocone.lustro.png',
+      'odbite.lustro.png',
     ]);
   });
 }

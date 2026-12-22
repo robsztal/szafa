@@ -13,9 +13,9 @@ import '../../shared/widgets/pose_layer.dart';
 
 /// Ręczne nałożenie zdjęcia na zdjęcie bazowe: przesuwanie i szczypanie.
 class AlignScreen extends ConsumerStatefulWidget {
-  const AlignScreen({super.key, required this.photoPath, required this.base});
+  const AlignScreen({super.key, required this.item, required this.base});
 
-  final String photoPath;
+  final Item item;
   final PoseTemplate base;
 
   @override
@@ -25,7 +25,7 @@ class AlignScreen extends ConsumerStatefulWidget {
 class _AlignScreenState extends ConsumerState<AlignScreen> {
   late final PosePhoto? _photo = ref
       .read(posePhotosProvider)
-      .value?[widget.photoPath];
+      .value?[widget.item.photoPath];
   late final Placement _saved = _photo?.adjustment ?? Placement.identity;
   late Placement _adjustment = _saved;
   late Placement _gestureStart;
@@ -60,7 +60,7 @@ class _AlignScreenState extends ConsumerState<AlignScreen> {
     try {
       await ref
           .read(itemsRepositoryProvider)
-          .setAdjustment(widget.photoPath, _adjustment);
+          .setAdjustment(widget.item.photoPath, _adjustment);
       if (mounted) Navigator.of(context).pop();
     } on Exception {
       if (!mounted) return;
@@ -77,9 +77,9 @@ class _AlignScreenState extends ConsumerState<AlignScreen> {
   Widget build(BuildContext context) {
     final images = ref.watch(imageStoreProvider);
     final base = ref.watch(posePhotosProvider).value?[widget.base.photoPath];
-    final automatic = _photo == null || base == null
+    final automatic = _photo == null
         ? Placement.identity
-        : alignPose(_photo.pose, base.pose);
+        : automaticPlacement(_photo, base, lane: sectionOf(widget.item));
 
     return Scaffold(
       body: SafeArea(
@@ -134,7 +134,7 @@ class _AlignScreenState extends ConsumerState<AlignScreen> {
                               child: PlacedPose(
                                 placement: automatic.then(_adjustment),
                                 child: Image.file(
-                                  images.file(widget.photoPath),
+                                  images.file(widget.item.photoPath),
                                   fit: BoxFit.cover,
                                   semanticLabel: 'Dopasowywane zdjęcie',
                                 ),

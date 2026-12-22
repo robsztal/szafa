@@ -6,14 +6,26 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/db/database.dart';
 import '../../data/providers.dart';
 import '../../domain/pose.dart';
+import '../../domain/tags.dart';
+
+/// Sekcja, do której dopasowuje się zdjęcie rzeczy. Null dla sukienki, bo
+/// zajmuje całe ciało.
+Slot? sectionOf(Item item) => item.slots.length > 1 ? null : item.slots.first;
 
 /// Położenie zdjęcia względem bazowego: automatyczne z poprawką ręczną.
-Placement placementOf(PosePhoto? photo, PosePhoto? base) {
-  if (photo == null) return Placement.identity;
-  final automatic = base == null || base.path == photo.path
-      ? Placement.identity
+///
+/// [lane] to sekcja rzeczy; null, gdy rzecz zajmuje całe ciało.
+Placement placementOf(PosePhoto? photo, PosePhoto? base, {Slot? lane}) =>
+    photo == null
+    ? Placement.identity
+    : automaticPlacement(photo, base, lane: lane).then(photo.adjustment);
+
+Placement automaticPlacement(PosePhoto photo, PosePhoto? base, {Slot? lane}) {
+  if (base == null || base.path == photo.path) return Placement.identity;
+  final mirror = isMirrorPhoto(photo.path) || isMirrorPhoto(base.path);
+  return mirror && lane != null
+      ? alignSection(photo.pose, base.pose, lane)
       : alignPose(photo.pose, base.pose);
-  return automatic.then(photo.adjustment);
 }
 
 /// Przesuwa i skaluje warstwę o rozmiarze kadru.

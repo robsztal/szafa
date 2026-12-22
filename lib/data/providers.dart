@@ -8,6 +8,7 @@ import 'backup.dart';
 import 'color_suggester.dart';
 import 'db/database.dart';
 import 'images.dart';
+import 'mirror_photo.dart';
 import 'pose_analyzer.dart';
 import 'repositories/items_repository.dart';
 import 'repositories/outfits_repository.dart';
@@ -40,6 +41,10 @@ final poseAnalyzerProvider = Provider<PoseAnalyzer>((ref) => PoseAnalyzer());
 
 final colorSuggesterProvider = Provider<ColorSuggester>(
   (ref) => ColorSuggester(ref.watch(poseAnalyzerProvider)),
+);
+
+final mirrorProcessorProvider = Provider<MirrorProcessor>(
+  (ref) => MirrorProcessor(ref.watch(poseAnalyzerProvider)),
 );
 
 final backupProvider = Provider<BackupService>(

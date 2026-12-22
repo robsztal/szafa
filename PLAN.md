@@ -222,6 +222,7 @@ assets/fonts/
 | 4 | Zapis looków i lista looków; tap → kafelki, kłódki, losowanie, filtry w kreatorze | ✅ |
 | 5 | Jakość łączeń: wyrównanie zdjęcia do bazowego (ręcznie i detekcją pozy), wycinanie postaci z tła | ✅ na iOS (Android w Etapie 7) |
 | 6 | Eksport/import ZIP, auto-kolor | ✅ na iOS (Android w Etapie 7) |
+| 6a | Prototyp: tryb „Lustro” (odwrócenie, odbicie wolnej ręki na stronę telefonu, osobne dopasowanie góry i dołu) | Do oceny na prawdziwych zdjęciach |
 | 7 | Uruchomienie i testy na Androidzie | Obie platformy |
 | 8 | Feature: przymierzanie (sekcja 7) | Eksperyment |
 
@@ -255,6 +256,7 @@ Wymaga skanu ciała i danych o kroju z każdego sklepu.
 
 ## 8. Ryzyka / uwagi
 
+- **Zdjęcia z lustra:** odbicie ręki wymaga pozy przodem, wolnej ręki opuszczonej i telefonu poza środkiem klatki. Rzeczy asymetryczne mogą wyjść źle, wtedy wyłącza się „Odbij rękę”. Wybór wersji zapada przed zapisem; oryginał nie jest przechowywany.
 - **Powtarzalność pozy** decyduje o jakości: telefon powinien stać w tym samym miejscu, przy podobnym świetle.
 - **Rzeczy przechodzące przez linię** (długie rękawy poniżej pasa, płaszcze) zostawiają fragment innego ubrania. Rękawy są rozdzielane automatycznie, dla płaszczy trzeba obniżyć linię „Do”. Dłonie oparte o uda zostawiają w spodniach ubytek.
 

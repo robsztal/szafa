@@ -276,7 +276,7 @@ class _Look {
         !item.slots.contains(Slot.bottom)) {
       return const SizedBox.shrink();
     }
-    final placement = placementOf(photo, _base);
+    final placement = placementOf(photo, _base, lane: sectionOf(item));
     final ankles = placement.toPhotoY(template.ankles);
     if (item.cropBottom! > ankles - BodyLines.minGap) {
       return const SizedBox.shrink();
@@ -311,7 +311,11 @@ class _Look {
     final top = item?.cropTop ?? zone.$1;
     final bottom = item?.cropBottom ?? zone.$2;
     return PlacedPose(
-      placement: placementOf(photo, _base),
+      placement: placementOf(
+        photo,
+        _base,
+        lane: item == null ? null : sectionOf(item),
+      ),
       child: lane == Slot.top
           ? Stack(
               fit: StackFit.expand,

@@ -9,6 +9,7 @@ import 'package:szafa/app/app.dart';
 import 'package:szafa/data/backup.dart';
 import 'package:szafa/data/color_suggester.dart';
 import 'package:szafa/data/db/database.dart';
+import 'package:szafa/data/mirror_photo.dart';
 import 'package:szafa/data/pose_analyzer.dart';
 import 'package:szafa/data/providers.dart';
 import 'package:szafa/data/repositories/items_repository.dart';
@@ -203,12 +204,27 @@ class FakeOutfitsRepository implements OutfitsRepository {
 class FakePoseAnalyzer implements PoseAnalyzer {
   PoseAnalysis? result;
   int calls = 0;
+  final remembered = <String, PoseAnalysis>{};
+
+  @override
+  void remember(String path, PoseAnalysis analysis) =>
+      remembered[path] = analysis;
 
   @override
   Future<PoseAnalysis?> analyze(String path) async {
     calls++;
     return result;
   }
+}
+
+class FakeMirrorProcessor implements MirrorProcessor {
+  MirrorPhoto result = const MirrorPhoto(
+    flipped: 'odwrocone.lustro.png',
+    repaired: 'odbite.lustro.png',
+  );
+
+  @override
+  Future<MirrorPhoto> process(String photoPath) async => result;
 }
 
 class FakeColorSuggester implements ColorSuggester {
@@ -252,6 +268,7 @@ Future<void> pumpApp(
   FakeOutfitsRepository? outfits,
   FakePoseAnalyzer? analyzer,
   FakeColorSuggester? colors,
+  FakeMirrorProcessor? mirror,
   BackupService? backup,
   BackupFiles? backupFiles,
 }) async {
@@ -267,6 +284,9 @@ Future<void> pumpApp(
         poseAnalyzerProvider.overrideWithValue(analyzer ?? FakePoseAnalyzer()),
         colorSuggesterProvider.overrideWithValue(
           colors ?? FakeColorSuggester(),
+        ),
+        mirrorProcessorProvider.overrideWithValue(
+          mirror ?? FakeMirrorProcessor(),
         ),
         if (backup != null) backupProvider.overrideWithValue(backup),
         backupFilesProvider.overrideWithValue(backupFiles ?? FakeBackupFiles()),

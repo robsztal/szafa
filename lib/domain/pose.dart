@@ -3,6 +3,7 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import 'body.dart';
+import 'tags.dart';
 
 /// Punkty ciała. Nazwy są kluczami w bazie i w kodzie natywnym.
 enum Joint {
@@ -89,6 +90,50 @@ const _anchors = [
   Joint.rightAnkle,
 ];
 
+/// Dopisek w nazwie pliku zdjęcia zrobionego w lustrze.
+const mirrorMark = '.lustro';
+
+bool isMirrorPhoto(String path) => path.contains('$mirrorMark.');
+
+/// Jak [alignPose], ale tylko dla sekcji [lane] z `bodyLanes`.
+///
+/// Telefon przy lustrze jest wysoko i blisko, więc nogi wychodzą krótsze niż
+/// na zwykłym zdjęciu i jedna skala nie pasuje do całego ciała.
+Placement alignSection(Joints photo, Joints base, Slot lane) {
+  const torso = [
+    Joint.neck,
+    Joint.leftShoulder,
+    Joint.rightShoulder,
+    Joint.leftHip,
+    Joint.rightHip,
+  ];
+  const legs = [
+    Joint.leftHip,
+    Joint.rightHip,
+    Joint.leftKnee,
+    Joint.rightKnee,
+    Joint.leftAnkle,
+    Joint.rightAnkle,
+  ];
+  final joints = lane == Slot.top ? torso : legs;
+  if (!joints.every((j) => photo.containsKey(j) && base.containsKey(j))) {
+    return alignPose(photo, base);
+  }
+  final section = _fit(joints, photo, base);
+  if (section == null) return alignPose(photo, base);
+  if (lane != Slot.feet) return section;
+  // Same kostki nie ustalą skali, ale to one muszą trafić na swoje miejsce.
+  Point<double> ankles(Joints source) =>
+      (source[Joint.leftAnkle]! + source[Joint.rightAnkle]!) * 0.5;
+  final from = ankles(photo);
+  final to = ankles(base);
+  return Placement(
+    scale: section.scale,
+    dx: to.x - section.scale * from.x,
+    dy: to.y - section.scale * from.y,
+  );
+}
+
 /// Położenie, które nakłada ciało z [photo] na ciało z [base].
 Placement alignPose(Joints photo, Joints base) {
   final common = [
@@ -99,15 +144,16 @@ Placement alignPose(Joints photo, Joints base) {
   // z kolanami lub kostkami już tak.
   final legs = common.where((joint) => joint.index >= Joint.leftKnee.index);
   if (common.length >= 5 && legs.isNotEmpty) {
-    return _fit(common, photo, base);
+    return _fit(common, photo, base) ?? Placement.identity;
   }
   const mask = [Joint.maskTop, Joint.maskBottom];
   return mask.every((j) => photo.containsKey(j) && base.containsKey(j))
-      ? _fit(mask, photo, base)
+      ? _fit(mask, photo, base) ?? Placement.identity
       : Placement.identity;
 }
 
-Placement _fit(List<Joint> joints, Joints photo, Joints base) {
+/// Null, gdy wynik jest niewiarygodny.
+Placement? _fit(List<Joint> joints, Joints photo, Joints base) {
   Point<double> mean(Joints source) {
     final sum = joints.fold(
       const Point<double>(0, 0),
@@ -128,10 +174,10 @@ Placement _fit(List<Joint> joints, Joints photo, Joints base) {
     dot += p.x * q.x * xx + p.y * q.y;
     norm += p.x * p.x * xx + p.y * p.y;
   }
-  if (norm == 0) return Placement.identity;
+  if (norm == 0) return null;
   final scale = dot / norm;
   // Taka różnica to raczej źle rozpoznana postać niż inna odległość.
-  if (scale < 0.6 || scale > 1.6) return Placement.identity;
+  if (scale < 0.6 || scale > 1.6) return null;
   return Placement(
     scale: scale,
     dx: to.x - scale * from.x,
@@ -191,7 +237,14 @@ Joints withMaskBounds(Joints joints, Uint8List person, int width, int height) {
 ///
 /// Punkt należy do ręki, gdy bliżej mu do jej kości niż do tułowia i nóg.
 /// Dzięki temu rękaw poniżej pasa zostaje przy bluzie, a nie przy spodniach.
-Uint8List armWeights(Joints joints, Uint8List person, int width, int height) {
+/// Z [left] liczy się tylko jedna ręka.
+Uint8List armWeights(
+  Joints joints,
+  Uint8List person,
+  int width,
+  int height, {
+  bool? left,
+}) {
   final weights = Uint8List(width * height);
   Point<double>? at(Joint joint) {
     final point = joints[joint];
@@ -199,12 +252,18 @@ Uint8List armWeights(Joints joints, Uint8List person, int width, int height) {
   }
 
   final arms = <(Point<double>, Point<double>)>[];
-  for (final (shoulder, elbow, wrist) in [
-    (at(Joint.leftShoulder), at(Joint.leftElbow), at(Joint.leftWrist)),
-    (at(Joint.rightShoulder), at(Joint.rightElbow), at(Joint.rightWrist)),
+  final others = <(Point<double>, Point<double>)>[];
+  for (final (isLeft, shoulder, elbow, wrist) in [
+    (true, at(Joint.leftShoulder), at(Joint.leftElbow), at(Joint.leftWrist)),
+    (
+      false,
+      at(Joint.rightShoulder),
+      at(Joint.rightElbow),
+      at(Joint.rightWrist),
+    ),
   ]) {
     if (shoulder == null || elbow == null || wrist == null) continue;
-    arms
+    (left == null || left == isLeft ? arms : others)
       ..add((shoulder, elbow))
       // Dłoń przedłuża przedramię mniej więcej o połowę.
       ..add((elbow, wrist + (wrist - elbow) * 0.5));
@@ -253,8 +312,9 @@ Uint8List armWeights(Joints joints, Uint8List person, int width, int height) {
       if (person[index] == 0) continue;
       final x = (column + 0.5) / width * poseAspectRatio;
       final y = (row + 0.5) / height;
-      final difference =
-          nearest(body, x, y) / bodyThickness - nearest(arms, x, y);
+      final toArm = nearest(arms, x, y);
+      if (others.isNotEmpty && nearest(others, x, y) < toArm) continue;
+      final difference = nearest(body, x, y) / bodyThickness - toArm;
       weights[index] = ((difference / softness + 0.5).clamp(0.0, 1.0) * 255)
           .round();
     }
