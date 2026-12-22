@@ -9,6 +9,7 @@ import '../../domain/body.dart';
 import '../../shared/filters/filter_sheet.dart';
 import '../../shared/widgets/empty_screen.dart';
 import '../../shared/widgets/screen_title.dart';
+import '../backup/backup_screen.dart';
 import 'body_stack.dart';
 import 'builder_state.dart';
 import 'lane_sheet.dart';
@@ -50,6 +51,7 @@ class BuilderScreen extends ConsumerWidget {
             'Stuknij + i zrób sobie zdjęcie bazowe: całą sylwetkę, przodem, '
             'z rękami lekko odsuniętymi od ciała. Na nim będziesz '
             'przewijać ubrania.',
+        action: RestoreBackupButton(),
       );
     }
 

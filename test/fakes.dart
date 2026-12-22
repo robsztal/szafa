@@ -1,10 +1,13 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:ui' show Rect;
 
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:szafa/app/app.dart';
+import 'package:szafa/data/backup.dart';
+import 'package:szafa/data/color_suggester.dart';
 import 'package:szafa/data/db/database.dart';
 import 'package:szafa/data/pose_analyzer.dart';
 import 'package:szafa/data/providers.dart';
@@ -14,6 +17,7 @@ import 'package:szafa/domain/body.dart';
 import 'package:szafa/domain/item_tags.dart';
 import 'package:szafa/domain/pose.dart';
 import 'package:szafa/domain/tags.dart';
+import 'package:szafa/features/backup/backup_files.dart';
 import 'package:szafa/features/capture/photo_source.dart';
 
 /// Szafa w pamięci; pierwsze [failures] zapisów rzeczy kończy się błędem.
@@ -207,6 +211,36 @@ class FakePoseAnalyzer implements PoseAnalyzer {
   }
 }
 
+class FakeColorSuggester implements ColorSuggester {
+  Map<Piece, Set<ItemColor>> result = const {};
+
+  @override
+  Future<Map<Piece, Set<ItemColor>>> suggest(
+    String photoPath,
+    BodyLines lines,
+    Set<Piece> pieces,
+  ) async => result;
+}
+
+class FakeBackupFiles implements BackupFiles {
+  FakeBackupFiles({this.toPick});
+
+  final String? toPick;
+  File? shared;
+
+  @override
+  Future<bool> share(File backup, Rect origin) async {
+    shared = backup;
+    return true;
+  }
+
+  @override
+  Future<String?> pick() async => toPick;
+
+  @override
+  Future<void> discardPicked(String path) async {}
+}
+
 class FakePhotoSource implements PhotoSource {
   @override
   Future<String?> pickPose() async => 'sylwetka.jpg';
@@ -217,6 +251,9 @@ Future<void> pumpApp(
   FakeItemsRepository? repository,
   FakeOutfitsRepository? outfits,
   FakePoseAnalyzer? analyzer,
+  FakeColorSuggester? colors,
+  BackupService? backup,
+  BackupFiles? backupFiles,
 }) async {
   final wardrobe = repository ?? FakeItemsRepository();
   await tester.pumpWidget(
@@ -228,6 +265,11 @@ Future<void> pumpApp(
           outfits ?? FakeOutfitsRepository(wardrobe),
         ),
         poseAnalyzerProvider.overrideWithValue(analyzer ?? FakePoseAnalyzer()),
+        colorSuggesterProvider.overrideWithValue(
+          colors ?? FakeColorSuggester(),
+        ),
+        if (backup != null) backupProvider.overrideWithValue(backup),
+        backupFilesProvider.overrideWithValue(backupFiles ?? FakeBackupFiles()),
         // W testach nie ma aparatu, jak na symulatorze: działa galeria.
         availableCamerasProvider.overrideWithValue(() async => []),
         photoSourceProvider.overrideWithValue(FakePhotoSource()),

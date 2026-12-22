@@ -145,4 +145,29 @@ void main() {
     expect(item.cropTop, closeTo(BodyLines.initial.neck + 0.05, 1e-9));
     expect(item.cropBottom, closeTo(BodyLines.initial.waist + 0.05, 1e-9));
   });
+
+  testWidgets('kolor podpowiada się ze zdjęcia i daje się zmienić', (
+    tester,
+  ) async {
+    final repository = FakeItemsRepository(withTemplate: true);
+    final colors = FakeColorSuggester()
+      ..result = {
+        Piece.top: {ItemColor.red},
+        Piece.feet: {ItemColor.black},
+      };
+    await pumpApp(tester, repository: repository, colors: colors);
+    await openLines(tester);
+    await tap(tester, find.text('GÓRA'));
+    await tap(tester, find.text('BUTY'));
+    await tap(tester, find.text('Dalej'));
+
+    expect(find.textContaining('podpowiedziane'), findsOneWidget);
+    await tap(tester, find.byTooltip('Czerwony').first);
+    await tap(tester, find.byTooltip('Zielony').first);
+    await tap(tester, find.text('Dodaj do szafy'));
+    expect(repository.items.map((i) => i.colors), [
+      {ItemColor.black},
+      {ItemColor.green},
+    ]);
+  });
 }

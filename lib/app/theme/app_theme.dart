@@ -16,6 +16,8 @@ abstract final class AppTheme {
           primary: colors.accent,
           onPrimary: colors.onAccent,
           surface: colors.background,
+          // Tło okien z pytaniami; domyślne jest podbarwione akcentem.
+          surfaceContainerHigh: colors.surface,
           onSurface: colors.ink,
           onSurfaceVariant: colors.muted,
           outline: colors.line,

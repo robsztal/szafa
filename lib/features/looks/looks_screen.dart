@@ -7,6 +7,7 @@ import '../../data/db/database.dart';
 import '../../data/providers.dart';
 import '../../data/repositories/outfits_repository.dart';
 import '../../domain/body.dart';
+import '../../shared/counts.dart';
 import '../../shared/widgets/empty_screen.dart';
 import '../../shared/widgets/screen_title.dart';
 import '../../shared/widgets/section_label.dart';
@@ -56,7 +57,7 @@ class LooksScreen extends ConsumerWidget {
                   children: [
                     const ScreenTitle('Looki'),
                     const SizedBox(height: 8),
-                    SectionLabel(looksCount(looks.length)),
+                    SectionLabel(lookCount(looks.length)),
                   ],
                 ),
               ),
@@ -80,15 +81,6 @@ class LooksScreen extends ConsumerWidget {
       ),
     );
   }
-}
-
-String looksCount(int count) {
-  if (count == 1) return '1 look';
-  final few =
-      count % 10 >= 2 &&
-      count % 10 <= 4 &&
-      (count % 100 < 12 || count % 100 > 14);
-  return few ? '$count looki' : '$count looków';
 }
 
 class LookTile extends StatelessWidget {

@@ -6,6 +6,7 @@ import '../../app/theme/app_typography.dart';
 import '../../data/db/database.dart';
 import '../../data/providers.dart';
 import '../../domain/tags.dart';
+import '../../shared/counts.dart';
 import '../../shared/filters/filter_sheet.dart';
 import '../../shared/filters/item_filter.dart';
 import '../../shared/widgets/empty_screen.dart';
@@ -13,6 +14,7 @@ import '../../shared/widgets/pose_strip.dart';
 import '../../shared/widgets/screen_title.dart';
 import '../../shared/widgets/section_label.dart';
 import '../../shared/widgets/tag_chip.dart';
+import '../backup/backup_screen.dart';
 import 'item_screen.dart';
 
 class WardrobeScreen extends ConsumerStatefulWidget {
@@ -45,6 +47,7 @@ class _WardrobeScreenState extends ConsumerState<WardrobeScreen> {
         title: 'Szafa',
         label: '0 rzeczy',
         message: 'Szafa jest pusta. Dodaj pierwszą rzecz przyciskiem +.',
+        action: RestoreBackupButton(),
       );
     }
 
@@ -71,6 +74,11 @@ class _WardrobeScreenState extends ConsumerState<WardrobeScreen> {
                     Expanded(
                       child: ScreenTitle(inArchive ? 'Archiwum' : 'Szafa'),
                     ),
+                    IconButton(
+                      tooltip: 'Kopia zapasowa',
+                      onPressed: () => openBackupScreen(context),
+                      icon: const Icon(Icons.settings_backup_restore),
+                    ),
                     if (archived.isNotEmpty)
                       IconButton(
                         tooltip: inArchive ? 'Wróć do szafy' : 'Archiwum',
@@ -93,8 +101,8 @@ class _WardrobeScreenState extends ConsumerState<WardrobeScreen> {
               sliver: SliverToBoxAdapter(
                 child: SectionLabel(
                   _filter.isEmpty
-                      ? _count(all.length)
-                      : '${items.length} z ${_count(all.length)}',
+                      ? itemCount(all.length)
+                      : '${items.length} z ${itemCount(all.length)}',
                 ),
               ),
             ),
@@ -167,8 +175,6 @@ class _WardrobeScreenState extends ConsumerState<WardrobeScreen> {
     );
   }
 }
-
-String _count(int count) => count == 1 ? '1 rzecz' : '$count rzeczy';
 
 class _ItemTile extends ConsumerWidget {
   const _ItemTile(this.item);

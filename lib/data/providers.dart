@@ -4,6 +4,8 @@ import 'dart:io';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
 
+import 'backup.dart';
+import 'color_suggester.dart';
 import 'db/database.dart';
 import 'images.dart';
 import 'pose_analyzer.dart';
@@ -35,6 +37,15 @@ final itemsRepositoryProvider = Provider<ItemsRepository>(
 );
 
 final poseAnalyzerProvider = Provider<PoseAnalyzer>((ref) => PoseAnalyzer());
+
+final colorSuggesterProvider = Provider<ColorSuggester>(
+  (ref) => ColorSuggester(ref.watch(poseAnalyzerProvider)),
+);
+
+final backupProvider = Provider<BackupService>(
+  (ref) =>
+      BackupService(ref.watch(databaseProvider), ref.watch(imageStoreProvider)),
+);
 
 final posePhotosProvider = StreamProvider<Map<String, PosePhoto>>(
   (ref) => ref.watch(itemsRepositoryProvider).watchPhotos(),

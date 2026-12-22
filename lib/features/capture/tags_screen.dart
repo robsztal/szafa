@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -12,7 +13,8 @@ import '../../domain/tags.dart';
 import '../../shared/widgets/pose_strip.dart';
 import '../../shared/widgets/tag_group.dart';
 
-/// Tagi rzeczy z jednego zdjęcia. Styl i pora roku są wspólne, kolor osobny.
+/// Tagi rzeczy z jednego zdjęcia. Styl i pora roku są wspólne, kolor osobny
+/// i podpowiedziany ze zdjęcia.
 ///
 /// Wszystko jest opcjonalne. Zwraca true po zapisaniu.
 class TagsScreen extends ConsumerStatefulWidget {
@@ -37,6 +39,28 @@ class _TagsScreenState extends ConsumerState<TagsScreen> {
   final _colors = <Piece, Set<ItemColor>>{};
   bool _saving = false;
   bool _failed = false;
+  bool _suggested = false;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_suggestColors());
+  }
+
+  Future<void> _suggestColors() async {
+    final suggested = await ref
+        .read(colorSuggesterProvider)
+        .suggest(widget.photoPath, widget.lines, widget.pieces);
+    if (!mounted) return;
+    setState(() {
+      for (final MapEntry(key: piece, value: colors) in suggested.entries) {
+        // Wybór użytkownika ma pierwszeństwo.
+        if (colors.isEmpty || _colors.containsKey(piece)) continue;
+        _colors[piece] = colors;
+        _suggested = true;
+      }
+    });
+  }
 
   Future<void> _save() async {
     setState(() {
@@ -88,7 +112,10 @@ class _TagsScreenState extends ConsumerState<TagsScreen> {
                     child: Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 12),
                       child: Text(
-                        'Tagi ułatwią szukanie. Możesz je pominąć.',
+                        _suggested
+                            ? 'Kolory są podpowiedziane ze zdjęcia. Popraw je, '
+                                  'jeśli trzeba.'
+                            : 'Tagi ułatwią szukanie. Możesz je pominąć.',
                         style: AppTypography.body.copyWith(color: colors.ink),
                       ),
                     ),

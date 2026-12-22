@@ -12,11 +12,15 @@ class EmptyScreen extends StatelessWidget {
     required this.title,
     required this.label,
     required this.message,
+    this.action,
   });
 
   final String title;
   final String label;
   final String message;
+
+  /// Przycisk pod opisem.
+  final Widget? action;
 
   @override
   Widget build(BuildContext context) {
@@ -44,6 +48,10 @@ class EmptyScreen extends StatelessWidget {
                     message,
                     style: AppTypography.body.copyWith(color: colors.ink),
                   ),
+                  if (action case final action?) ...[
+                    const SizedBox(height: 16),
+                    action,
+                  ],
                 ],
               ),
             ),

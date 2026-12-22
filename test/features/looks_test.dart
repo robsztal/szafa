@@ -8,6 +8,7 @@ import 'package:szafa/features/builder/body_stack.dart';
 import 'package:szafa/features/builder/builder_state.dart';
 import 'package:szafa/features/looks/looks_screen.dart';
 import 'package:szafa/shared/widgets/pose_strip.dart';
+import 'package:szafa/shared/counts.dart';
 
 import '../fakes.dart';
 
@@ -219,7 +220,7 @@ void main() {
   });
 
   test('odmiana liczby looków', () {
-    expect([1, 3, 5, 12, 22].map(looksCount), [
+    expect([1, 3, 5, 12, 22].map(lookCount), [
       '1 look',
       '3 looki',
       '5 looków',

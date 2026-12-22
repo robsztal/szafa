@@ -41,11 +41,11 @@ Backend nie jest potrzebny. Dane = baza SQLite + pliki zdjęć w katalogu aplika
 | Kompresja / miniatury | `flutter_image_compress` (zapis 1080 px szerokości, JPEG 80%) |
 | Karuzele sekcji | wbudowany `PageView` (+ `HapticFeedback` przy snapie) |
 | Bottom sheet z kafelkami | wbudowany `showModalBottomSheet` / `DraggableScrollableSheet` |
-| Dominujący kolor (auto-sugestia) | `material_color_utilities` (kwantyzacja + scoring kolorów) |
+| Dominujący kolor (auto-sugestia) | własne progi w przestrzeni Lab (`domain/color_names.dart`), liczone z wyciętej postaci |
 | Fonty | pliki fontów w `assets/` (bez pobierania w runtime) |
 | Detekcja pozy | iOS: Vision `VNDetectHumanBodyPoseRequest` (`ios/Runner/PoseAnalyzer.swift`); Android: `google_mlkit_pose_detection` (Etap 7) |
 | Wycinanie tła | kanał `szafa/pose`: iOS Vision `VNGenerateForegroundInstanceMaskRequest` (iOS 17+), Android ML Kit Subject Segmentation |
-| Kopia zapasowa | `archive` (ZIP) + `share_plus` |
+| Kopia zapasowa | `archive` (ZIP) + `share_plus` + `file_selector` |
 | Udostępnianie zdjęcia ze sklepu do aplikacji | `receive_sharing_intent` (etap późniejszy) |
 | ID | `uuid` |
 
@@ -131,6 +131,7 @@ Słowniki stylów i kolorów jako stałe w kodzie (bez edycji przez użytkownika
 - `ApplicationDocumentsDirectory/poses/{id}.jpg`: jedno zdjęcie sylwetki, z którego może korzystać kilka rzeczy. Paski wycinamy przy wyświetlaniu, więc linie da się poprawić bez utraty jakości.
 - iOS: katalog dokumentów jest w kopii iCloud urządzenia automatycznie.
 - Android: Auto Backup ma limit 25 MB, więc zdjęcia się nie zmieszczą → **eksport/import kopii jako ZIP** (baza + zdjęcia) przez arkusz udostępniania. Robimy to w MVP, żeby nie stracić szafy przy zmianie telefonu.
+- Przywrócenie zastępuje całą szafę. Kopia jest najpierw w całości sprawdzana, a dane w bazie podmieniają się w jednej transakcji.
 
 ---
 
@@ -145,7 +146,7 @@ Słowniki stylów i kolorów jako stałe w kodzie (bez edycji przez użytkownika
 1. Aparat pokazuje półprzezroczyste zdjęcie bazowe; użytkownik staje w tej samej pozie. Samowyzwalacz 10 / 3 / 0 s, przedni lub tylny aparat, lampa wyłączona.
 2. Wybór, co zapisać: góra, dół, buty albo sukienka / kombinezon. Z jednego zdjęcia może powstać kilka rzeczy.
 3. Linie można przesunąć dla danej rzeczy (np. długi płaszcz).
-4. Szybki formularz tagów: styl → pora roku → kolor, wszystko opcjonalne. Styl i pora roku są wspólne dla całego zdjęcia, kolor osobny dla każdej rzeczy; nazwę nadaje się w edycji.
+4. Szybki formularz tagów: styl → pora roku → kolor, wszystko opcjonalne. Styl i pora roku są wspólne dla całego zdjęcia, kolor osobny dla każdej rzeczy i podpowiedziany ze zdjęcia; nazwę nadaje się w edycji.
 
 ### 3.3 Kreator outfitu (główny ekran)
 - Cała sylwetka w kadrze 9:16, złożona z pasków zdjęć na zdjęciu bazowym.
@@ -168,7 +169,7 @@ Siatka wszystkich przedmiotów, zakładki/filtry po slotach, stylu, porze roku, 
 Lista zapisanych outfitów (miniatura: złożona sylwetka), podgląd → edycja w kreatorze lub usunięcie. Sekcja bez wybranej rzeczy pokazuje aktualne zdjęcie bazowe.
 
 ### Nawigacja (tab bar, 4 pozycje)
-`Kreator` · `Szafa` · `[ + ]` aparat · `Looki`  (ustawienia/eksport w nagłówku Szafy)
+`Kreator` · `Szafa` · `[ + ]` aparat · `Looki`  (kopia zapasowa w nagłówku Szafy)
 
 ---
 
@@ -203,6 +204,7 @@ lib/
     capture/             # aparat z nakładką, linie podziału, formularz tagów
     wardrobe/            # siatka + filtry, szczegóły przedmiotu
     looks/               # zapisane outfity
+    backup/              # ekran kopii zapasowej
   shared/widgets/        # Chip, Card, SectionLabel (mono), TileGrid
 assets/fonts/
 ```
@@ -219,7 +221,7 @@ assets/fonts/
 | 3 | Formularz tagów w nowym przepływie; Szafa: filtry, edycja (też linii), archiwizacja | ✅ |
 | 4 | Zapis looków i lista looków; tap → kafelki, kłódki, losowanie, filtry w kreatorze | ✅ |
 | 5 | Jakość łączeń: wyrównanie zdjęcia do bazowego (ręcznie i detekcją pozy), wycinanie postaci z tła | ✅ na iOS (Android w Etapie 7) |
-| 6 | Eksport/import ZIP, auto-kolor | Bezpieczeństwo danych |
+| 6 | Eksport/import ZIP, auto-kolor | ✅ na iOS (Android w Etapie 7) |
 | 7 | Uruchomienie i testy na Androidzie | Obie platformy |
 | 8 | Feature: przymierzanie (sekcja 7) | Eksperyment |
 
