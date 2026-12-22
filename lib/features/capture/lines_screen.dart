@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -5,8 +6,10 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app/theme/app_colors.dart';
 import '../../app/theme/app_typography.dart';
+import '../../data/db/database.dart';
 import '../../data/providers.dart';
 import '../../domain/body.dart';
+import '../../domain/pose.dart';
 import '../../shared/widgets/lines_editor.dart';
 import '../../shared/widgets/tag_chip.dart';
 import 'tags_screen.dart';
@@ -35,6 +38,42 @@ class _LinesScreenState extends ConsumerState<LinesScreen> {
   final _pieces = <Piece>{};
   bool _saving = false;
   bool _failed = false;
+
+  /// Po ręcznym ruchu linii propozycja z pozy już niczego nie zmienia.
+  bool _touched = false;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_suggestLines());
+  }
+
+  Future<void> _suggestLines() async {
+    final analysis = await ref
+        .read(poseAnalyzerProvider)
+        .analyze(widget.photoPath);
+    if (analysis == null || _touched || !mounted) return;
+    final BodyLines? lines;
+    if (widget.isBase) {
+      lines = linesFromJoints(analysis.joints);
+    } else {
+      // Te same miejsca na ciele, co na zdjęciu bazowym.
+      final base = ref.read(templateProvider).value;
+      final basePhoto = ref.read(posePhotosProvider).value?[base?.photoPath];
+      lines = basePhoto == null
+          ? null
+          : alignPose(
+              analysis.joints,
+              basePhoto.pose,
+            ).linesOnPhoto(widget.initialLines);
+    }
+    if (lines case final lines?) setState(() => _lines = lines);
+  }
+
+  void _move(BodyLines lines) => setState(() {
+    _touched = true;
+    _lines = lines;
+  });
 
   void _toggle(Piece piece) => setState(() {
     if (_pieces.remove(piece)) return;
@@ -139,18 +178,17 @@ class _LinesScreenState extends ConsumerState<LinesScreen> {
                           EditorLine(
                             'Szyja',
                             _lines.neck,
-                            (y) => setState(() => _lines = _lines.moveNeck(y)),
+                            (y) => _move(_lines.moveNeck(y)),
                           ),
                           EditorLine(
                             'Pas',
                             _lines.waist,
-                            (y) => setState(() => _lines = _lines.moveWaist(y)),
+                            (y) => _move(_lines.moveWaist(y)),
                           ),
                           EditorLine(
                             'Kostki',
                             _lines.ankles,
-                            (y) =>
-                                setState(() => _lines = _lines.moveAnkles(y)),
+                            (y) => _move(_lines.moveAnkles(y)),
                           ),
                         ],
                         dimmed: _dimmed,

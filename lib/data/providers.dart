@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -5,6 +6,7 @@ import 'package:path/path.dart' as p;
 
 import 'db/database.dart';
 import 'images.dart';
+import 'pose_analyzer.dart';
 import 'repositories/items_repository.dart';
 import 'repositories/outfits_repository.dart';
 
@@ -28,7 +30,46 @@ final itemsRepositoryProvider = Provider<ItemsRepository>(
   (ref) => ItemsRepository(
     ref.watch(databaseProvider),
     ref.watch(imageStoreProvider),
+    ref.watch(poseAnalyzerProvider),
   ),
+);
+
+final poseAnalyzerProvider = Provider<PoseAnalyzer>((ref) => PoseAnalyzer());
+
+final posePhotosProvider = StreamProvider<Map<String, PosePhoto>>(
+  (ref) => ref.watch(itemsRepositoryProvider).watchPhotos(),
+);
+
+/// Raz na uruchomienie uzupełnia brakujące analizy zdjęć.
+final analyzeMissingProvider = FutureProvider<void>(
+  (ref) => ref.watch(itemsRepositoryProvider).analyzeMissing(),
+  retry: (_, _) => null,
+);
+
+/// Null, gdy pliku maski nie da się odczytać.
+final poseMasksProvider = FutureProvider.autoDispose.family<PoseMasks?, String>(
+  (ref, path) async {
+    // Przewijanie tam i z powrotem nie powinno dekodować maski od nowa.
+    final link = ref.keepAlive();
+    Timer? timer;
+    ref
+      ..onCancel(() => timer = Timer(const Duration(seconds: 20), link.close))
+      ..onResume(() => timer?.cancel());
+    PoseMasks? masks;
+    ref.onDispose(() {
+      timer?.cancel();
+      masks?.dispose();
+    });
+    try {
+      masks = await PoseMasks.decode(
+        await ref.watch(imageStoreProvider).file(path).readAsBytes(),
+      );
+    } on Exception {
+      return null;
+    }
+    if (!ref.mounted) masks.dispose();
+    return masks;
+  },
 );
 
 final itemsProvider = StreamProvider<List<Item>>(

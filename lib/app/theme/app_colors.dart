@@ -6,6 +6,7 @@ class AppColors extends ThemeExtension<AppColors> {
   const AppColors({
     required this.background,
     required this.surface,
+    required this.backdrop,
     required this.ink,
     required this.muted,
     required this.line,
@@ -17,6 +18,9 @@ class AppColors extends ThemeExtension<AppColors> {
 
   /// Tło kart i pól na zdjęcia.
   final Color surface;
+
+  /// Gładkie tło za wyciętą sylwetką.
+  final Color backdrop;
   final Color ink;
   final Color muted;
   final Color line;
@@ -30,6 +34,7 @@ class AppColors extends ThemeExtension<AppColors> {
   static const light = AppColors(
     background: Color(0xFFFAFAFA),
     surface: Color(0xFFFFFFFF),
+    backdrop: Color(0xFFE9E8E5),
     ink: Color(0xFF0A0A0A),
     muted: Color(0xFF6B6B6B),
     line: Color(0xFFE4E4E4),
@@ -40,6 +45,7 @@ class AppColors extends ThemeExtension<AppColors> {
   static const dark = AppColors(
     background: Color(0xFF0A0A0A),
     surface: Color(0xFF161616),
+    backdrop: Color(0xFF2A2A2C),
     ink: Color(0xFFFAFAFA),
     muted: Color(0xFF9A9A9A),
     line: Color(0xFF262626),
@@ -54,6 +60,7 @@ class AppColors extends ThemeExtension<AppColors> {
   AppColors copyWith({
     Color? background,
     Color? surface,
+    Color? backdrop,
     Color? ink,
     Color? muted,
     Color? line,
@@ -62,6 +69,7 @@ class AppColors extends ThemeExtension<AppColors> {
   }) => AppColors(
     background: background ?? this.background,
     surface: surface ?? this.surface,
+    backdrop: backdrop ?? this.backdrop,
     ink: ink ?? this.ink,
     muted: muted ?? this.muted,
     line: line ?? this.line,
@@ -75,6 +83,7 @@ class AppColors extends ThemeExtension<AppColors> {
     return AppColors(
       background: Color.lerp(background, other.background, t)!,
       surface: Color.lerp(surface, other.surface, t)!,
+      backdrop: Color.lerp(backdrop, other.backdrop, t)!,
       ink: Color.lerp(ink, other.ink, t)!,
       muted: Color.lerp(muted, other.muted, t)!,
       line: Color.lerp(line, other.line, t)!,

@@ -11,6 +11,7 @@ import '../../domain/item_tags.dart';
 import '../../domain/tags.dart';
 import '../../shared/widgets/lines_editor.dart';
 import '../../shared/widgets/tag_group.dart';
+import 'align_screen.dart';
 
 /// Edycja rzeczy: linie na zdjęciu, tagi, nazwa, archiwum.
 class ItemScreen extends ConsumerStatefulWidget {
@@ -145,6 +146,7 @@ class _ItemScreenState extends ConsumerState<ItemScreen> {
     final top = _top;
     final bottom = _bottom;
     const gap = BodyLines.minGap;
+    final base = ref.watch(templateProvider).value;
 
     return PopScope(
       canPop: !_changed && !_saving,
@@ -158,9 +160,24 @@ class _ItemScreenState extends ConsumerState<ItemScreen> {
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 8),
                 child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     const CloseButton(),
+                    const Spacer(),
+                    if (base != null && item.cropTop != null)
+                      IconButton(
+                        tooltip: 'Dopasuj do sylwetki',
+                        onPressed: _saving
+                            ? null
+                            : () => Navigator.of(context).push(
+                                MaterialPageRoute<void>(
+                                  builder: (context) => AlignScreen(
+                                    photoPath: item.photoPath,
+                                    base: base,
+                                  ),
+                                ),
+                              ),
+                        icon: const Icon(Icons.accessibility_new),
+                      ),
                     IconButton(
                       tooltip: item.archived
                           ? 'Przywróć do szafy'
@@ -227,6 +244,15 @@ class _ItemScreenState extends ConsumerState<ItemScreen> {
                         ),
                       ),
                     ),
+                    if (item.cropTop != null &&
+                        item.slots.contains(Slot.bottom)) ...[
+                      const SizedBox(height: 12),
+                      Text(
+                        'Krótki dół? Ustaw „Do” na jego brzegu, a wysokie '
+                        'buty będą widoczne w całości.',
+                        style: AppTypography.body.copyWith(color: colors.muted),
+                      ),
+                    ],
                     const SizedBox(height: 24),
                     TextField(
                       controller: _name,

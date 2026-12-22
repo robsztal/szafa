@@ -24,5 +24,6 @@ void main() {
     expect(item.slots, {Slot.top});
     expect(item.cropTop, isNull);
     expect(await db.select(db.poseTemplates).get(), isEmpty);
+    expect(await db.select(db.posePhotos).get(), isEmpty);
   });
 }

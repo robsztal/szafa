@@ -43,8 +43,8 @@ Backend nie jest potrzebny. Dane = baza SQLite + pliki zdjęć w katalogu aplika
 | Bottom sheet z kafelkami | wbudowany `showModalBottomSheet` / `DraggableScrollableSheet` |
 | Dominujący kolor (auto-sugestia) | `material_color_utilities` (kwantyzacja + scoring kolorów) |
 | Fonty | pliki fontów w `assets/` (bez pobierania w runtime) |
-| Detekcja pozy (podział outfitu, try-on) | `google_mlkit_pose_detection` (Android + iOS) |
-| Wycinanie tła | własny plugin `background_remover`: iOS Vision `VNGenerateForegroundInstanceMaskRequest` (iOS 17+), Android ML Kit Subject Segmentation |
+| Detekcja pozy | iOS: Vision `VNDetectHumanBodyPoseRequest` (`ios/Runner/PoseAnalyzer.swift`); Android: `google_mlkit_pose_detection` (Etap 7) |
+| Wycinanie tła | kanał `szafa/pose`: iOS Vision `VNGenerateForegroundInstanceMaskRequest` (iOS 17+), Android ML Kit Subject Segmentation |
 | Kopia zapasowa | `archive` (ZIP) + `share_plus` |
 | Udostępnianie zdjęcia ze sklepu do aplikacji | `receive_sharing_intent` (etap późniejszy) |
 | ID | `uuid` |
@@ -108,6 +108,14 @@ class PoseTemplates extends Table {                   // zdjęcie bazowe, obowi�
   DateTimeColumn get createdAt => dateTime()();
 }
 
+class PosePhotos extends Table {                      // analiza zdjęcia sylwetki
+  TextColumn get path => text()();
+  BoolColumn get analyzed => boolean()();
+  TextColumn get maskPath => text().nullable()();     // PNG: postać i udział rąk
+  TextColumn get joints => text()();                  // punkty ciała (JSON)
+  RealColumn get scale => real()();                   // ręczna poprawka: scale, dx, dy
+}
+
 class OutfitItems extends Table {                     // który przedmiot w którym slocie
   TextColumn get outfitId => text().references(Outfits, #id)();
   TextColumn get itemId => text().references(Items, #id)();
@@ -142,6 +150,8 @@ Słowniki stylów i kolorów jako stałe w kodzie (bez edycji przez użytkownika
 ### 3.3 Kreator outfitu (główny ekran)
 - Cała sylwetka w kadrze 9:16, złożona z pasków zdjęć na zdjęciu bazowym.
 - **Swipe w lewo/prawo** na górze, dole lub butach zmienia tylko tę część (snap + lekka haptyka).
+- Postać jest wycięta z tła i leży na gładkim tle. Zdjęcia dopasowują się do bazowego według punktów ciała, a rękawy i dłonie zawsze należą do góry.
+- Przy krótkim dole linia „Do” wyznacza jego brzeg; nogi poniżej leżą pod butami, żeby było widać cholewki.
 - Pozycja 0 to ubranie ze zdjęcia bazowego.
 - Sukienka przewija się razem z górą i zakrywa dół.
 - **Tap** na sekcji → bottom sheet z siatką kafelków tej sekcji (z filtrami) → wybór.
@@ -195,8 +205,6 @@ lib/
     looks/               # zapisane outfity
   shared/widgets/        # Chip, Card, SectionLabel (mono), TileGrid
 assets/fonts/
-packages/
-  background_remover/    # lokalny plugin (Pigeon): Swift (Vision) + Kotlin (ML Kit)
 ```
 
 ---
@@ -210,7 +218,7 @@ packages/
 | 2 | Prototyp: zdjęcie bazowe z liniami, nakładka i samowyzwalacz, przewijanie na sylwetce | ✅ pomysł potwierdzony na iPhonie |
 | 3 | Formularz tagów w nowym przepływie; Szafa: filtry, edycja (też linii), archiwizacja | ✅ |
 | 4 | Zapis looków i lista looków; tap → kafelki, kłódki, losowanie, filtry w kreatorze | ✅ |
-| 5 | Jakość łączeń: wyrównanie zdjęcia do bazowego (ręcznie i detekcją pozy), wycinanie postaci z tła | Rękawy i różne tła przestają przeszkadzać |
+| 5 | Jakość łączeń: wyrównanie zdjęcia do bazowego (ręcznie i detekcją pozy), wycinanie postaci z tła | ✅ na iOS (Android w Etapie 7) |
 | 6 | Eksport/import ZIP, auto-kolor | Bezpieczeństwo danych |
 | 7 | Uruchomienie i testy na Androidzie | Obie platformy |
 | 8 | Feature: przymierzanie (sekcja 7) | Eksperyment |
@@ -246,7 +254,7 @@ Wymaga skanu ciała i danych o kroju z każdego sklepu.
 ## 8. Ryzyka / uwagi
 
 - **Powtarzalność pozy** decyduje o jakości: telefon powinien stać w tym samym miejscu, przy podobnym świetle.
-- **Rzeczy przechodzące przez linię** (długie rękawy poniżej pasa, płaszcze) zostawiają fragment innego ubrania. Doraźnie pomaga przesunięcie linii, docelowo wycinanie postaci (Etap 5).
+- **Rzeczy przechodzące przez linię** (długie rękawy poniżej pasa, płaszcze) zostawiają fragment innego ubrania. Rękawy są rozdzielane automatycznie, dla płaszczy trzeba obniżyć linię „Do”. Dłonie oparte o uda zostawiają w spodniach ubytek.
 
 - **Jakość wycinania tła** zależy od zdjęcia — ubranie na wieszaku/na podłodze na kontrastowym tle działa najlepiej. W aplikacji warto dać wskazówkę w trybie aparatu i zawsze zachować oryginał jako fallback.
 - **ML Kit Subject Segmentation** na Androidzie pobiera model przez Google Play Services (wymaga ich obecności); Vision na iOS wymaga iOS 17+. Na starszych urządzeniach — bez wycinania, zdjęcie w zaokrąglonej karcie.

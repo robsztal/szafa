@@ -6,11 +6,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:szafa/app/app.dart';
 import 'package:szafa/data/db/database.dart';
+import 'package:szafa/data/pose_analyzer.dart';
 import 'package:szafa/data/providers.dart';
 import 'package:szafa/data/repositories/items_repository.dart';
 import 'package:szafa/data/repositories/outfits_repository.dart';
 import 'package:szafa/domain/body.dart';
 import 'package:szafa/domain/item_tags.dart';
+import 'package:szafa/domain/pose.dart';
 import 'package:szafa/domain/tags.dart';
 import 'package:szafa/features/capture/photo_source.dart';
 
@@ -23,6 +25,7 @@ class FakeItemsRepository implements ItemsRepository {
   int failures;
   PoseTemplate? template;
   final items = <Item>[];
+  final photos = <String, PosePhoto>{};
   final _changes = StreamController<void>.broadcast();
 
   void _setTemplate(String photoPath, BodyLines lines) {
@@ -79,6 +82,37 @@ class FakeItemsRepository implements ItemsRepository {
     yield template;
     yield* _changes.stream.map((_) => template);
   }
+
+  void setPose(String path, Joints joints, {String? maskPath}) =>
+      photos[path] = PosePhoto(
+        path: path,
+        maskPath: maskPath,
+        analyzed: true,
+        joints: encodeJoints(joints),
+        scale: 1,
+        dx: 0,
+        dy: 0,
+      );
+
+  @override
+  Stream<Map<String, PosePhoto>> watchPhotos() async* {
+    yield {...photos};
+    yield* _changes.stream.map((_) => {...photos});
+  }
+
+  @override
+  Future<void> setAdjustment(String path, Placement adjustment) async {
+    if (!photos.containsKey(path)) setPose(path, const {});
+    photos[path] = photos[path]!.copyWith(
+      scale: adjustment.scale,
+      dx: adjustment.dx,
+      dy: adjustment.dy,
+    );
+    _changes.add(null);
+  }
+
+  @override
+  Future<void> analyzeMissing() async {}
 
   @override
   Future<void> saveTemplate(String photoPath, BodyLines lines) async {
@@ -162,6 +196,17 @@ class FakeOutfitsRepository implements OutfitsRepository {
   }
 }
 
+class FakePoseAnalyzer implements PoseAnalyzer {
+  PoseAnalysis? result;
+  int calls = 0;
+
+  @override
+  Future<PoseAnalysis?> analyze(String path) async {
+    calls++;
+    return result;
+  }
+}
+
 class FakePhotoSource implements PhotoSource {
   @override
   Future<String?> pickPose() async => 'sylwetka.jpg';
@@ -171,6 +216,7 @@ Future<void> pumpApp(
   WidgetTester tester, {
   FakeItemsRepository? repository,
   FakeOutfitsRepository? outfits,
+  FakePoseAnalyzer? analyzer,
 }) async {
   final wardrobe = repository ?? FakeItemsRepository();
   await tester.pumpWidget(
@@ -181,6 +227,7 @@ Future<void> pumpApp(
         outfitsRepositoryProvider.overrideWithValue(
           outfits ?? FakeOutfitsRepository(wardrobe),
         ),
+        poseAnalyzerProvider.overrideWithValue(analyzer ?? FakePoseAnalyzer()),
         // W testach nie ma aparatu, jak na symulatorze: działa galeria.
         availableCamerasProvider.overrideWithValue(() async => []),
         photoSourceProvider.overrideWithValue(FakePhotoSource()),

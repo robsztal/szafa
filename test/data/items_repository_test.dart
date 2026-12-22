@@ -1,13 +1,19 @@
 import 'dart:io';
+import 'dart:math';
+import 'dart:typed_data';
 
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:szafa/data/db/database.dart';
 import 'package:szafa/data/images.dart';
+import 'package:szafa/data/pose_analyzer.dart';
 import 'package:szafa/data/repositories/items_repository.dart';
 import 'package:szafa/domain/body.dart';
 import 'package:szafa/domain/item_tags.dart';
+import 'package:szafa/domain/pose.dart';
 import 'package:szafa/domain/tags.dart';
+
+import '../fakes.dart';
 
 void main() {
   const lines = BodyLines(neck: 0.2, waist: 0.5, ankles: 0.9);
@@ -15,6 +21,7 @@ void main() {
   late File source;
   late AppDatabase db;
   late ImageStore images;
+  late FakePoseAnalyzer analyzer;
   late ItemsRepository repository;
 
   setUp(() async {
@@ -22,7 +29,8 @@ void main() {
     source = await File('${root.path}/source.jpg').writeAsString('zdjęcie');
     db = AppDatabase(NativeDatabase.memory());
     images = ImageStore(root, compress: (from, to, _) => File(from).copy(to));
-    repository = ItemsRepository(db, images);
+    analyzer = FakePoseAnalyzer();
+    repository = ItemsRepository(db, images, analyzer);
   });
 
   tearDown(() async {
@@ -102,6 +110,43 @@ void main() {
 
     await repository.setArchived(id, archived: false);
     expect(await repository.watchAll().first, hasLength(1));
+  });
+
+  group('analiza zdjęcia', () {
+    final analysis = PoseAnalysis(
+      joints: const {Joint.neck: Point(0.5, 0.2)},
+      maskPng: Uint8List.fromList([1, 2, 3]),
+    );
+
+    test('maska i punkty zapisują się razem ze zdjęciem', () async {
+      analyzer.result = analysis;
+      await repository.addFromPose(source.path, lines, {
+        Piece.top: const ItemTags(),
+      });
+      final path = (await repository.watchAll().first).single.photoPath;
+      final photo = (await repository.watchPhotos().first)[path]!;
+      expect(images.file(photo.maskPath!).readAsBytesSync(), [1, 2, 3]);
+      expect(photo.pose, analysis.joints);
+      expect(photo.adjustment.isIdentity, isTrue);
+    });
+
+    test('nieudana analiza nie blokuje zapisu i jest powtarzana', () async {
+      await repository.saveTemplate(source.path, lines);
+      final path = (await repository.watchTemplate().first)!.photoPath;
+      expect(await repository.watchPhotos().first, isEmpty);
+
+      // Poprawka zrobiona przed analizą zostaje.
+      await repository.setAdjustment(path, const Placement(dx: 0.1));
+      analyzer.result = analysis;
+      await repository.analyzeMissing();
+      final photo = (await repository.watchPhotos().first)[path]!;
+      expect(photo.maskPath, isNotNull);
+      expect(photo.adjustment.dx, 0.1);
+
+      final calls = analyzer.calls;
+      await repository.analyzeMissing();
+      expect(analyzer.calls, calls);
+    });
   });
 
   test('błąd bazy usuwa zapisane zdjęcie', () async {

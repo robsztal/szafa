@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app/theme/app_colors.dart';
 import '../../app/theme/app_typography.dart';
+import '../../data/db/database.dart';
 import '../../data/providers.dart';
 import '../../domain/body.dart';
 import 'lines_screen.dart';
@@ -176,13 +177,7 @@ class _CaptureScreenState extends ConsumerState<CaptureScreen>
           builder: (context) => LinesScreen(
             photoPath: photo,
             isBase: isBase,
-            initialLines: template == null
-                ? BodyLines.initial
-                : BodyLines(
-                    neck: template.neck,
-                    waist: template.waist,
-                    ankles: template.ankles,
-                  ),
+            initialLines: template == null ? BodyLines.initial : template.lines,
           ),
         ),
       );

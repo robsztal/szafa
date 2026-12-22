@@ -4,6 +4,7 @@ import 'package:szafa/domain/body.dart';
 import 'package:szafa/domain/item_tags.dart';
 import 'package:szafa/domain/tags.dart';
 import 'package:szafa/features/wardrobe/item_screen.dart';
+import 'package:szafa/shared/widgets/pose_layer.dart';
 import 'package:szafa/shared/widgets/pose_strip.dart';
 
 import '../fakes.dart';
@@ -127,5 +128,32 @@ void main() {
     await tap(tester, find.byType(ItemPhoto).first);
     expect(find.byType(ItemScreen), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('ręczne dopasowanie przesuwa zdjęcie i da się cofnąć', (
+    tester,
+  ) async {
+    await openWardrobe(tester);
+    await tap(tester, find.byType(ItemPhoto).last);
+    await tap(tester, find.byTooltip('Dopasuj do sylwetki'));
+
+    final frame = find.byType(PlacedPose);
+    final size = tester.getSize(find.bySemanticsLabel('Zdjęcie bazowe').first);
+    await tester.timedDrag(
+      frame,
+      const Offset(60, 0),
+      const Duration(milliseconds: 300),
+    );
+    await tester.pumpAndSettle();
+    await tap(tester, find.text('Zapisz dopasowanie'));
+    final photo = repository.photos['a.jpg']!;
+    expect(photo.dx, greaterThan(0));
+    expect(photo.dx, lessThanOrEqualTo(60 / size.width + 1e-9));
+    expect(photo.scale, 1);
+
+    await tap(tester, find.byTooltip('Dopasuj do sylwetki'));
+    await tap(tester, find.byTooltip('Dopasowanie automatyczne'));
+    await tap(tester, find.text('Zapisz dopasowanie'));
+    expect(repository.photos['a.jpg']!.dx, 0);
   });
 }

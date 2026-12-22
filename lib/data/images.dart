@@ -34,6 +34,13 @@ class ImageStore {
     return path;
   }
 
+  /// Zapisuje maskę obok zdjęcia i zwraca jej ścieżkę względną.
+  Future<String> saveMask(String photoPath, List<int> png) async {
+    final path = '${p.withoutExtension(photoPath)}.mask.png';
+    await file(path).writeAsBytes(png, flush: true);
+    return path;
+  }
+
   Future<void> delete(String relativePath) async {
     final target = file(relativePath);
     if (await target.exists()) await target.delete();

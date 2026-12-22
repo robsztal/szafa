@@ -1,16 +1,20 @@
 import 'package:drift/drift.dart';
+import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:uuid/uuid.dart';
 
 import '../../domain/body.dart';
 import '../../domain/item_tags.dart';
+import '../../domain/pose.dart';
 import '../db/database.dart';
 import '../images.dart';
+import '../pose_analyzer.dart';
 
 class ItemsRepository {
-  ItemsRepository(this._db, this._images);
+  ItemsRepository(this._db, this._images, this._analyzer);
 
   final AppDatabase _db;
   final ImageStore _images;
+  final PoseAnalyzer _analyzer;
 
   /// Rzeczy w szafie albo w archiwum, od najnowszej.
   Stream<List<Item>> watchAll({bool archived = false}) {
@@ -106,6 +110,65 @@ class ItemsRepository {
     return trimmed.isEmpty ? null : trimmed;
   }
 
+  /// Analiza i położenie zdjęć sylwetki, według ścieżki zdjęcia.
+  Stream<Map<String, PosePhoto>> watchPhotos() => _db
+      .select(_db.posePhotos)
+      .watch()
+      .map((photos) => {for (final photo in photos) photo.path: photo});
+
+  /// Ręczna poprawka położenia; dotyczy wszystkich rzeczy z tego zdjęcia.
+  Future<void> setAdjustment(String path, Placement adjustment) => _db
+      .into(_db.posePhotos)
+      .insert(
+        PosePhotosCompanion.insert(
+          path: path,
+          analyzed: false,
+          scale: Value(adjustment.scale),
+          dx: Value(adjustment.dx),
+          dy: Value(adjustment.dy),
+        ),
+        onConflict: DoUpdate(
+          (_) => PosePhotosCompanion(
+            scale: Value(adjustment.scale),
+            dx: Value(adjustment.dx),
+            dy: Value(adjustment.dy),
+          ),
+        ),
+      );
+
+  /// Analizuje zdjęcia zapisane, zanim pojawiło się wycinanie postaci,
+  /// i te, przy których analiza się nie udała.
+  Future<void> analyzeMissing() async {
+    final done = {
+      for (final photo in await _db.select(_db.posePhotos).get())
+        if (photo.analyzed) photo.path,
+    };
+    final paths = {
+      for (final template in await _db.select(_db.poseTemplates).get())
+        template.photoPath,
+      for (final item in await _db.select(_db.items).get())
+        if (item.cropTop != null) item.photoPath,
+    }.difference(done);
+    for (final path in paths) {
+      final analysis = await _analyzer.analyze(_images.file(path).path);
+      if (analysis != null) await _saveAnalysis(path, analysis);
+    }
+  }
+
+  Future<void> _saveAnalysis(String path, PoseAnalysis analysis) async {
+    final png = analysis.maskPng;
+    final maskPath = png == null ? null : await _images.saveMask(path, png);
+    final result = PosePhotosCompanion.insert(
+      path: path,
+      analyzed: true,
+      maskPath: Value(maskPath),
+      joints: Value(encodeJoints(analysis.joints)),
+    );
+    await _db
+        .into(_db.posePhotos)
+        .insert(result, onConflict: DoUpdate((_) => result));
+  }
+
   Future<void> _withPose(
     String photoPath,
     Future<void> Function(String id, String savedPath) insert,
@@ -117,6 +180,13 @@ class ItemsRepository {
     } catch (_) {
       await _images.delete(savedPath);
       rethrow;
+    }
+    // Rzecz jest już zapisana. Nieudaną analizę powtórzy [analyzeMissing].
+    try {
+      final analysis = await _analyzer.analyze(photoPath);
+      if (analysis != null) await _saveAnalysis(savedPath, analysis);
+    } on Exception catch (error) {
+      debugPrint('Analiza zdjęcia nie została zapisana: $error');
     }
   }
 }

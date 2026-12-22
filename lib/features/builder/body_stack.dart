@@ -5,10 +5,10 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/theme/app_colors.dart';
 import '../../app/theme/app_typography.dart';
 import '../../data/db/database.dart';
-import '../../data/images.dart';
 import '../../data/providers.dart';
 import '../../domain/body.dart';
 import '../../domain/tags.dart';
+import '../../shared/widgets/pose_layer.dart';
 
 /// Sylwetka złożona z pasków zdjęć. Każdy pasek przewija się w bok.
 ///
@@ -88,6 +88,41 @@ class _BodyStackState extends ConsumerState<BodyStack> {
     super.dispose();
   }
 
+  /// Warstwa sekcji, która jedzie za jej przewijaniem.
+  Widget _scrolling(Slot lane, _Look look, {bool legs = false}) =>
+      IgnorePointer(
+        child: AnimatedBuilder(
+          animation: Listenable.merge([
+            _controllers[lane],
+            _controllers[Slot.top],
+          ]),
+          builder: (context, _) => Opacity(
+            // Spod sukienki nie mogą wystawać spodnie.
+            opacity: lane == Slot.bottom && look.cutout
+                ? 1 - _dressShare(widget.lanes[Slot.top]!)
+                : 1,
+            child: _Lane(
+              items: widget.lanes[lane]!,
+              page: _page(lane),
+              layer: (item) =>
+                  legs ? look.legs(item) : look.garment(lane, item),
+            ),
+          ),
+        ),
+      );
+
+  /// Jaka część sukienki jest już na sylwetce podczas przewijania.
+  double _dressShare(List<Item> tops) {
+    final page = _page(Slot.top);
+    var share = 0.0;
+    for (var i = page.floor(); i <= page.ceil(); i++) {
+      if (i > 0 && i <= tops.length && _isDress(tops[i - 1])) {
+        share += 1 - (page - i).abs();
+      }
+    }
+    return share.clamp(0, 1);
+  }
+
   double _page(Slot lane) {
     final controller = _controllers[lane]!;
     return controller.hasClients && controller.position.haveDimensions
@@ -97,11 +132,9 @@ class _BodyStackState extends ConsumerState<BodyStack> {
 
   @override
   Widget build(BuildContext context) {
-    final images = ref.watch(imageStoreProvider);
-    final template = widget.template;
-    final byLane = widget.lanes;
+    final look = _Look.watch(ref, widget.template);
     final zones = {
-      for (final lane in bodyLanes) lane: laneZone(lane, template.lines),
+      for (final lane in bodyLanes) lane: laneZone(lane, widget.template.lines),
     };
 
     return LayoutBuilder(
@@ -110,26 +143,15 @@ class _BodyStackState extends ConsumerState<BodyStack> {
         return Stack(
           fit: StackFit.expand,
           children: [
-            Image.file(
-              images.file(template.photoPath),
-              fit: BoxFit.cover,
-              gaplessPlayback: true,
-              excludeFromSemantics: true,
-            ),
+            look.background(),
+            if (look.cutout)
+              for (final lane in [Slot.bottom, Slot.top])
+                _scrolling(lane, look, legs: true),
             // Wyższa sekcja na wierzchu: bluza zachodzi na spodnie.
-            for (final lane in bodyLanes.reversed)
-              IgnorePointer(
-                child: AnimatedBuilder(
-                  animation: _controllers[lane]!,
-                  builder: (context, _) => _Lane(
-                    zone: zones[lane]!,
-                    template: template,
-                    items: byLane[lane]!,
-                    page: _page(lane),
-                    images: images,
-                  ),
-                ),
-              ),
+            for (final lane in bodyLanes.reversed) ...[
+              if (lane == Slot.top) look.head(),
+              _scrolling(lane, look),
+            ],
             for (final lane in bodyLanes)
               Positioned(
                 left: 0,
@@ -140,7 +162,7 @@ class _BodyStackState extends ConsumerState<BodyStack> {
                   label: lane.label,
                   controller: _controllers[lane]!,
                   page: _selectedPage(lane),
-                  pages: byLane[lane]!.length + 1,
+                  pages: widget.lanes[lane]!.length + 1,
                   onPageChanged: (page) => _onPageChanged(lane, page),
                   locked: widget.locked.contains(lane),
                   onLockToggled: () => widget.onLockToggled(lane),
@@ -153,6 +175,9 @@ class _BodyStackState extends ConsumerState<BodyStack> {
     );
   }
 }
+
+bool _isDress(Item item) =>
+    item.slots.contains(Slot.bottom) && item.slots.contains(Slot.top);
 
 /// Nieruchoma sylwetka w wybranych rzeczach.
 class BodyPreview extends ConsumerWidget {
@@ -173,53 +198,143 @@ class BodyPreview extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final images = ref.watch(imageStoreProvider);
+    final look = _Look.watch(ref, template, cacheWidth: cacheWidth);
+    final top = items[Slot.top];
+    final dress = top != null && _isDress(top);
     return Stack(
       fit: StackFit.expand,
       children: [
-        Image.file(
-          images.file(template.photoPath),
-          fit: BoxFit.cover,
-          cacheWidth: cacheWidth,
-          excludeFromSemantics: true,
-        ),
-        for (final lane in bodyLanes.reversed)
-          if (items[lane] case final item?)
-            _Strip(
-              images,
-              item.photoPath,
-              item.cropTop!,
-              item.cropBottom!,
-              cacheWidth: cacheWidth,
-            )
-          else
-            _Strip(
-              images,
-              template.photoPath,
-              laneZone(lane, template.lines).$1,
-              laneZone(lane, template.lines).$2,
-              cacheWidth: cacheWidth,
-            ),
+        look.background(),
+        if (look.cutout) ...[
+          if (!dress) look.legs(items[Slot.bottom]),
+          look.legs(top),
+        ],
+        for (final lane in bodyLanes.reversed) ...[
+          if (lane == Slot.top) look.head(),
+          if (!(lane == Slot.bottom && dress && look.cutout))
+            look.garment(lane, items[lane]),
+        ],
       ],
+    );
+  }
+}
+
+/// Buduje warstwy sylwetki.
+///
+/// Gdy zdjęcie bazowe ma maskę, wszystko jest wycięte i leży na gładkim tle.
+/// Bez niej warstwami są paski zdjęć razem z tłem.
+class _Look {
+  _Look(this.template, this.photos, this.backdrop, this.cacheWidth);
+
+  factory _Look.watch(
+    WidgetRef ref,
+    PoseTemplate template, {
+    int? cacheWidth,
+  }) => _Look(
+    template,
+    ref.watch(posePhotosProvider).value ?? const {},
+    AppColors.of(ref.context).backdrop,
+    cacheWidth,
+  );
+
+  final PoseTemplate template;
+  final Map<String, PosePhoto> photos;
+  final Color backdrop;
+  final int? cacheWidth;
+
+  PosePhoto? get _base => photos[template.photoPath];
+
+  bool get cutout => _base?.maskPath != null;
+
+  Widget background() => cutout
+      ? ColoredBox(color: backdrop)
+      : PoseLayer(
+          photoPath: template.photoPath,
+          top: 0,
+          bottom: 1,
+          cacheWidth: cacheWidth,
+        );
+
+  /// Głowa ze zdjęcia bazowego, wsunięta lekko pod kołnierz.
+  Widget head() => cutout
+      ? PoseLayer(
+          photoPath: template.photoPath,
+          maskPath: _base!.maskPath,
+          part: PosePart.body,
+          top: 0,
+          bottom: template.neck + 0.02,
+          cacheWidth: cacheWidth,
+        )
+      : const SizedBox.shrink();
+
+  /// Nogi poniżej krótkiego dołu lub sukienki. Leżą pod butami, żeby było
+  /// widać cholewki; długie spodnie zakrywają je całą sekcją.
+  Widget legs(Item? item) {
+    final photo = photos[item?.photoPath];
+    if (item == null ||
+        photo?.maskPath == null ||
+        !item.slots.contains(Slot.bottom)) {
+      return const SizedBox.shrink();
+    }
+    final placement = placementOf(photo, _base);
+    final ankles = placement.toPhotoY(template.ankles);
+    if (item.cropBottom! > ankles - BodyLines.minGap) {
+      return const SizedBox.shrink();
+    }
+    return PlacedPose(
+      placement: placement,
+      child: PoseLayer(
+        photoPath: item.photoPath,
+        maskPath: photo!.maskPath,
+        part: PosePart.body,
+        top: item.cropBottom!,
+        bottom: ankles,
+        cacheWidth: cacheWidth,
+      ),
+    );
+  }
+
+  /// Null to ubranie ze zdjęcia bazowego.
+  Widget garment(Slot lane, Item? item) {
+    final path = item?.photoPath ?? template.photoPath;
+    final zone = laneZone(lane, template.lines);
+    final photo = photos[path];
+    final maskPath = cutout ? photo?.maskPath : null;
+    PoseLayer layer(PosePart part, double top, double bottom) => PoseLayer(
+      photoPath: path,
+      maskPath: maskPath,
+      part: part,
+      top: top,
+      bottom: bottom,
+      cacheWidth: cacheWidth,
+    );
+    final top = item?.cropTop ?? zone.$1;
+    final bottom = item?.cropBottom ?? zone.$2;
+    return PlacedPose(
+      placement: placementOf(photo, _base),
+      child: lane == Slot.top
+          ? Stack(
+              fit: StackFit.expand,
+              children: [
+                layer(PosePart.person, top, bottom),
+                // Rękawy i dłonie należą do góry także poniżej pasa.
+                if (maskPath != null) layer(PosePart.arms, top, 1),
+              ],
+            )
+          : layer(PosePart.body, top, bottom),
     );
   }
 }
 
 /// Strona 0 to ubranie ze zdjęcia bazowego, dalej kolejne rzeczy.
 class _Lane extends StatelessWidget {
-  const _Lane({
-    required this.zone,
-    required this.template,
-    required this.items,
-    required this.page,
-    required this.images,
-  });
+  const _Lane({required this.items, required this.page, required this.layer});
 
-  final (double, double) zone;
-  final PoseTemplate template;
   final List<Item> items;
   final double page;
-  final ImageStore images;
+
+  /// Buduje warstwę rzeczy; null to ubranie ze zdjęcia bazowego.
+  final Widget Function(Item?) layer;
 
   @override
   Widget build(BuildContext context) {
@@ -233,68 +348,9 @@ class _Lane extends StatelessWidget {
             FractionalTranslation(
               key: ValueKey(i == 0 ? 'base' : items[i - 1].id),
               translation: Offset(i - page, 0),
-              child: i == 0
-                  ? _Strip(images, template.photoPath, zone.$1, zone.$2)
-                  : _Strip(
-                      images,
-                      items[i - 1].photoPath,
-                      items[i - 1].cropTop!,
-                      items[i - 1].cropBottom!,
-                    ),
+              child: layer(i == 0 ? null : items[i - 1]),
             ),
       ],
-    );
-  }
-}
-
-/// Pasek zdjęcia w swoim miejscu kadru, z miękkimi krawędziami.
-class _Strip extends StatelessWidget {
-  const _Strip(
-    this.images,
-    this.photoPath,
-    this.top,
-    this.bottom, {
-    this.cacheWidth,
-  });
-
-  static const _feather = 0.012;
-
-  final ImageStore images;
-  final String photoPath;
-  final double top;
-  final double bottom;
-  final int? cacheWidth;
-
-  @override
-  Widget build(BuildContext context) {
-    final toEdge = bottom >= 1;
-    return ShaderMask(
-      blendMode: BlendMode.dstIn,
-      shaderCallback: (rect) => LinearGradient(
-        begin: Alignment.topCenter,
-        end: Alignment.bottomCenter,
-        colors: [
-          Colors.transparent,
-          Colors.black,
-          Colors.black,
-          toEdge ? Colors.black : Colors.transparent,
-        ],
-        // Pasek zaczyna się trochę wyżej, żeby pod wygaszonym dołem sekcji
-        // nad nim było już właściwe ubranie, a nie zdjęcie bazowe.
-        stops: [
-          top - 2 * _feather,
-          top - _feather,
-          toEdge ? 1 : bottom - _feather,
-          toEdge ? 1 : bottom,
-        ],
-      ).createShader(rect),
-      child: Image.file(
-        images.file(photoPath),
-        fit: BoxFit.cover,
-        cacheWidth: cacheWidth,
-        gaplessPlayback: true,
-        excludeFromSemantics: true,
-      ),
     );
   }
 }

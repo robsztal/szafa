@@ -1857,6 +1857,455 @@ class PoseTemplatesCompanion extends UpdateCompanion<PoseTemplate> {
   }
 }
 
+class $PosePhotosTable extends PosePhotos
+    with TableInfo<$PosePhotosTable, PosePhoto> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $PosePhotosTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _pathMeta = const VerificationMeta('path');
+  @override
+  late final GeneratedColumn<String> path = GeneratedColumn<String>(
+    'path',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _analyzedMeta = const VerificationMeta(
+    'analyzed',
+  );
+  @override
+  late final GeneratedColumn<bool> analyzed = GeneratedColumn<bool>(
+    'analyzed',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("analyzed" IN (0, 1))',
+    ),
+  );
+  static const VerificationMeta _maskPathMeta = const VerificationMeta(
+    'maskPath',
+  );
+  @override
+  late final GeneratedColumn<String> maskPath = GeneratedColumn<String>(
+    'mask_path',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _jointsMeta = const VerificationMeta('joints');
+  @override
+  late final GeneratedColumn<String> joints = GeneratedColumn<String>(
+    'joints',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('{}'),
+  );
+  static const VerificationMeta _scaleMeta = const VerificationMeta('scale');
+  @override
+  late final GeneratedColumn<double> scale = GeneratedColumn<double>(
+    'scale',
+    aliasedName,
+    false,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(1),
+  );
+  static const VerificationMeta _dxMeta = const VerificationMeta('dx');
+  @override
+  late final GeneratedColumn<double> dx = GeneratedColumn<double>(
+    'dx',
+    aliasedName,
+    false,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _dyMeta = const VerificationMeta('dy');
+  @override
+  late final GeneratedColumn<double> dy = GeneratedColumn<double>(
+    'dy',
+    aliasedName,
+    false,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    path,
+    analyzed,
+    maskPath,
+    joints,
+    scale,
+    dx,
+    dy,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'pose_photos';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<PosePhoto> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('path')) {
+      context.handle(
+        _pathMeta,
+        path.isAcceptableOrUnknown(data['path']!, _pathMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_pathMeta);
+    }
+    if (data.containsKey('analyzed')) {
+      context.handle(
+        _analyzedMeta,
+        analyzed.isAcceptableOrUnknown(data['analyzed']!, _analyzedMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_analyzedMeta);
+    }
+    if (data.containsKey('mask_path')) {
+      context.handle(
+        _maskPathMeta,
+        maskPath.isAcceptableOrUnknown(data['mask_path']!, _maskPathMeta),
+      );
+    }
+    if (data.containsKey('joints')) {
+      context.handle(
+        _jointsMeta,
+        joints.isAcceptableOrUnknown(data['joints']!, _jointsMeta),
+      );
+    }
+    if (data.containsKey('scale')) {
+      context.handle(
+        _scaleMeta,
+        scale.isAcceptableOrUnknown(data['scale']!, _scaleMeta),
+      );
+    }
+    if (data.containsKey('dx')) {
+      context.handle(_dxMeta, dx.isAcceptableOrUnknown(data['dx']!, _dxMeta));
+    }
+    if (data.containsKey('dy')) {
+      context.handle(_dyMeta, dy.isAcceptableOrUnknown(data['dy']!, _dyMeta));
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {path};
+  @override
+  PosePhoto map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return PosePhoto(
+      path: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}path'],
+      )!,
+      analyzed: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}analyzed'],
+      )!,
+      maskPath: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}mask_path'],
+      ),
+      joints: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}joints'],
+      )!,
+      scale: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}scale'],
+      )!,
+      dx: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}dx'],
+      )!,
+      dy: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}dy'],
+      )!,
+    );
+  }
+
+  @override
+  $PosePhotosTable createAlias(String alias) {
+    return $PosePhotosTable(attachedDatabase, alias);
+  }
+}
+
+class PosePhoto extends DataClass implements Insertable<PosePhoto> {
+  /// Ścieżka zdjęcia, taka jak w rzeczach i zdjęciach bazowych.
+  final String path;
+
+  /// False: analiza jeszcze się nie udała, trzeba ją powtórzyć.
+  final bool analyzed;
+  final String? maskPath;
+
+  /// Punkty ciała, zob. `encodeJoints`.
+  final String joints;
+
+  /// Ręczna poprawka nakładana po dopasowaniu automatycznym.
+  final double scale;
+  final double dx;
+  final double dy;
+  const PosePhoto({
+    required this.path,
+    required this.analyzed,
+    this.maskPath,
+    required this.joints,
+    required this.scale,
+    required this.dx,
+    required this.dy,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['path'] = Variable<String>(path);
+    map['analyzed'] = Variable<bool>(analyzed);
+    if (!nullToAbsent || maskPath != null) {
+      map['mask_path'] = Variable<String>(maskPath);
+    }
+    map['joints'] = Variable<String>(joints);
+    map['scale'] = Variable<double>(scale);
+    map['dx'] = Variable<double>(dx);
+    map['dy'] = Variable<double>(dy);
+    return map;
+  }
+
+  PosePhotosCompanion toCompanion(bool nullToAbsent) {
+    return PosePhotosCompanion(
+      path: Value(path),
+      analyzed: Value(analyzed),
+      maskPath: maskPath == null && nullToAbsent
+          ? const Value.absent()
+          : Value(maskPath),
+      joints: Value(joints),
+      scale: Value(scale),
+      dx: Value(dx),
+      dy: Value(dy),
+    );
+  }
+
+  factory PosePhoto.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return PosePhoto(
+      path: serializer.fromJson<String>(json['path']),
+      analyzed: serializer.fromJson<bool>(json['analyzed']),
+      maskPath: serializer.fromJson<String?>(json['maskPath']),
+      joints: serializer.fromJson<String>(json['joints']),
+      scale: serializer.fromJson<double>(json['scale']),
+      dx: serializer.fromJson<double>(json['dx']),
+      dy: serializer.fromJson<double>(json['dy']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'path': serializer.toJson<String>(path),
+      'analyzed': serializer.toJson<bool>(analyzed),
+      'maskPath': serializer.toJson<String?>(maskPath),
+      'joints': serializer.toJson<String>(joints),
+      'scale': serializer.toJson<double>(scale),
+      'dx': serializer.toJson<double>(dx),
+      'dy': serializer.toJson<double>(dy),
+    };
+  }
+
+  PosePhoto copyWith({
+    String? path,
+    bool? analyzed,
+    Value<String?> maskPath = const Value.absent(),
+    String? joints,
+    double? scale,
+    double? dx,
+    double? dy,
+  }) => PosePhoto(
+    path: path ?? this.path,
+    analyzed: analyzed ?? this.analyzed,
+    maskPath: maskPath.present ? maskPath.value : this.maskPath,
+    joints: joints ?? this.joints,
+    scale: scale ?? this.scale,
+    dx: dx ?? this.dx,
+    dy: dy ?? this.dy,
+  );
+  PosePhoto copyWithCompanion(PosePhotosCompanion data) {
+    return PosePhoto(
+      path: data.path.present ? data.path.value : this.path,
+      analyzed: data.analyzed.present ? data.analyzed.value : this.analyzed,
+      maskPath: data.maskPath.present ? data.maskPath.value : this.maskPath,
+      joints: data.joints.present ? data.joints.value : this.joints,
+      scale: data.scale.present ? data.scale.value : this.scale,
+      dx: data.dx.present ? data.dx.value : this.dx,
+      dy: data.dy.present ? data.dy.value : this.dy,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PosePhoto(')
+          ..write('path: $path, ')
+          ..write('analyzed: $analyzed, ')
+          ..write('maskPath: $maskPath, ')
+          ..write('joints: $joints, ')
+          ..write('scale: $scale, ')
+          ..write('dx: $dx, ')
+          ..write('dy: $dy')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(path, analyzed, maskPath, joints, scale, dx, dy);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is PosePhoto &&
+          other.path == this.path &&
+          other.analyzed == this.analyzed &&
+          other.maskPath == this.maskPath &&
+          other.joints == this.joints &&
+          other.scale == this.scale &&
+          other.dx == this.dx &&
+          other.dy == this.dy);
+}
+
+class PosePhotosCompanion extends UpdateCompanion<PosePhoto> {
+  final Value<String> path;
+  final Value<bool> analyzed;
+  final Value<String?> maskPath;
+  final Value<String> joints;
+  final Value<double> scale;
+  final Value<double> dx;
+  final Value<double> dy;
+  final Value<int> rowid;
+  const PosePhotosCompanion({
+    this.path = const Value.absent(),
+    this.analyzed = const Value.absent(),
+    this.maskPath = const Value.absent(),
+    this.joints = const Value.absent(),
+    this.scale = const Value.absent(),
+    this.dx = const Value.absent(),
+    this.dy = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  PosePhotosCompanion.insert({
+    required String path,
+    required bool analyzed,
+    this.maskPath = const Value.absent(),
+    this.joints = const Value.absent(),
+    this.scale = const Value.absent(),
+    this.dx = const Value.absent(),
+    this.dy = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : path = Value(path),
+       analyzed = Value(analyzed);
+  static Insertable<PosePhoto> custom({
+    Expression<String>? path,
+    Expression<bool>? analyzed,
+    Expression<String>? maskPath,
+    Expression<String>? joints,
+    Expression<double>? scale,
+    Expression<double>? dx,
+    Expression<double>? dy,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (path != null) 'path': path,
+      if (analyzed != null) 'analyzed': analyzed,
+      if (maskPath != null) 'mask_path': maskPath,
+      if (joints != null) 'joints': joints,
+      if (scale != null) 'scale': scale,
+      if (dx != null) 'dx': dx,
+      if (dy != null) 'dy': dy,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  PosePhotosCompanion copyWith({
+    Value<String>? path,
+    Value<bool>? analyzed,
+    Value<String?>? maskPath,
+    Value<String>? joints,
+    Value<double>? scale,
+    Value<double>? dx,
+    Value<double>? dy,
+    Value<int>? rowid,
+  }) {
+    return PosePhotosCompanion(
+      path: path ?? this.path,
+      analyzed: analyzed ?? this.analyzed,
+      maskPath: maskPath ?? this.maskPath,
+      joints: joints ?? this.joints,
+      scale: scale ?? this.scale,
+      dx: dx ?? this.dx,
+      dy: dy ?? this.dy,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (path.present) {
+      map['path'] = Variable<String>(path.value);
+    }
+    if (analyzed.present) {
+      map['analyzed'] = Variable<bool>(analyzed.value);
+    }
+    if (maskPath.present) {
+      map['mask_path'] = Variable<String>(maskPath.value);
+    }
+    if (joints.present) {
+      map['joints'] = Variable<String>(joints.value);
+    }
+    if (scale.present) {
+      map['scale'] = Variable<double>(scale.value);
+    }
+    if (dx.present) {
+      map['dx'] = Variable<double>(dx.value);
+    }
+    if (dy.present) {
+      map['dy'] = Variable<double>(dy.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PosePhotosCompanion(')
+          ..write('path: $path, ')
+          ..write('analyzed: $analyzed, ')
+          ..write('maskPath: $maskPath, ')
+          ..write('joints: $joints, ')
+          ..write('scale: $scale, ')
+          ..write('dx: $dx, ')
+          ..write('dy: $dy, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -1864,6 +2313,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $OutfitsTable outfits = $OutfitsTable(this);
   late final $OutfitItemsTable outfitItems = $OutfitItemsTable(this);
   late final $PoseTemplatesTable poseTemplates = $PoseTemplatesTable(this);
+  late final $PosePhotosTable posePhotos = $PosePhotosTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -1873,6 +2323,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     outfits,
     outfitItems,
     poseTemplates,
+    posePhotos,
   ];
   @override
   StreamQueryUpdateRules get streamUpdateRules => const StreamQueryUpdateRules([
@@ -3251,6 +3702,248 @@ typedef $$PoseTemplatesTableProcessedTableManager =
       PoseTemplate,
       PrefetchHooks Function()
     >;
+typedef $$PosePhotosTableCreateCompanionBuilder = PosePhotosCompanion Function({
+  required String path,
+  required bool analyzed,
+  Value<String?> maskPath,
+  Value<String> joints,
+  Value<double> scale,
+  Value<double> dx,
+  Value<double> dy,
+  Value<int> rowid,
+});
+typedef $$PosePhotosTableUpdateCompanionBuilder = PosePhotosCompanion Function({
+  Value<String> path,
+  Value<bool> analyzed,
+  Value<String?> maskPath,
+  Value<String> joints,
+  Value<double> scale,
+  Value<double> dx,
+  Value<double> dy,
+  Value<int> rowid,
+});
+
+class $$PosePhotosTableFilterComposer
+    extends Composer<_$AppDatabase, $PosePhotosTable> {
+  $$PosePhotosTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get path => $composableBuilder(
+    column: $table.path,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get analyzed => $composableBuilder(
+    column: $table.analyzed,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get maskPath => $composableBuilder(
+    column: $table.maskPath,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get joints => $composableBuilder(
+    column: $table.joints,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get scale => $composableBuilder(
+    column: $table.scale,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get dx => $composableBuilder(
+    column: $table.dx,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get dy => $composableBuilder(
+    column: $table.dy,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$PosePhotosTableOrderingComposer
+    extends Composer<_$AppDatabase, $PosePhotosTable> {
+  $$PosePhotosTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get path => $composableBuilder(
+    column: $table.path,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get analyzed => $composableBuilder(
+    column: $table.analyzed,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get maskPath => $composableBuilder(
+    column: $table.maskPath,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get joints => $composableBuilder(
+    column: $table.joints,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get scale => $composableBuilder(
+    column: $table.scale,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get dx => $composableBuilder(
+    column: $table.dx,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get dy => $composableBuilder(
+    column: $table.dy,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$PosePhotosTableAnnotationComposer
+    extends Composer<_$AppDatabase, $PosePhotosTable> {
+  $$PosePhotosTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get path =>
+      $composableBuilder(column: $table.path, builder: (column) => column);
+
+  GeneratedColumn<bool> get analyzed =>
+      $composableBuilder(column: $table.analyzed, builder: (column) => column);
+
+  GeneratedColumn<String> get maskPath =>
+      $composableBuilder(column: $table.maskPath, builder: (column) => column);
+
+  GeneratedColumn<String> get joints =>
+      $composableBuilder(column: $table.joints, builder: (column) => column);
+
+  GeneratedColumn<double> get scale =>
+      $composableBuilder(column: $table.scale, builder: (column) => column);
+
+  GeneratedColumn<double> get dx =>
+      $composableBuilder(column: $table.dx, builder: (column) => column);
+
+  GeneratedColumn<double> get dy =>
+      $composableBuilder(column: $table.dy, builder: (column) => column);
+}
+
+class $$PosePhotosTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $PosePhotosTable,
+          PosePhoto,
+          $$PosePhotosTableFilterComposer,
+          $$PosePhotosTableOrderingComposer,
+          $$PosePhotosTableAnnotationComposer,
+          $$PosePhotosTableCreateCompanionBuilder,
+          $$PosePhotosTableUpdateCompanionBuilder,
+          (
+            PosePhoto,
+            BaseReferences<_$AppDatabase, $PosePhotosTable, PosePhoto>,
+          ),
+          PosePhoto,
+          PrefetchHooks Function()
+        > {
+  $$PosePhotosTableTableManager(_$AppDatabase db, $PosePhotosTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$PosePhotosTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$PosePhotosTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$PosePhotosTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> path = const Value.absent(),
+                Value<bool> analyzed = const Value.absent(),
+                Value<String?> maskPath = const Value.absent(),
+                Value<String> joints = const Value.absent(),
+                Value<double> scale = const Value.absent(),
+                Value<double> dx = const Value.absent(),
+                Value<double> dy = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => PosePhotosCompanion(
+                path: path,
+                analyzed: analyzed,
+                maskPath: maskPath,
+                joints: joints,
+                scale: scale,
+                dx: dx,
+                dy: dy,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String path,
+                required bool analyzed,
+                Value<String?> maskPath = const Value.absent(),
+                Value<String> joints = const Value.absent(),
+                Value<double> scale = const Value.absent(),
+                Value<double> dx = const Value.absent(),
+                Value<double> dy = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => PosePhotosCompanion.insert(
+                path: path,
+                analyzed: analyzed,
+                maskPath: maskPath,
+                joints: joints,
+                scale: scale,
+                dx: dx,
+                dy: dy,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$PosePhotosTable, PosePhoto>(table),
+                  BaseReferences<_$AppDatabase, $PosePhotosTable, PosePhoto>(
+                    db,
+                    table,
+                    e,
+                  ),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$PosePhotosTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $PosePhotosTable,
+      PosePhoto,
+      $$PosePhotosTableFilterComposer,
+      $$PosePhotosTableOrderingComposer,
+      $$PosePhotosTableAnnotationComposer,
+      $$PosePhotosTableCreateCompanionBuilder,
+      $$PosePhotosTableUpdateCompanionBuilder,
+      (PosePhoto, BaseReferences<_$AppDatabase, $PosePhotosTable, PosePhoto>),
+      PosePhoto,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -3263,4 +3956,6 @@ class $AppDatabaseManager {
       $$OutfitItemsTableTableManager(_db, _db.outfitItems);
   $$PoseTemplatesTableTableManager get poseTemplates =>
       $$PoseTemplatesTableTableManager(_db, _db.poseTemplates);
+  $$PosePhotosTableTableManager get posePhotos =>
+      $$PosePhotosTableTableManager(_db, _db.posePhotos);
 }

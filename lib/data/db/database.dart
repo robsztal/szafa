@@ -4,6 +4,7 @@ import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
 
 import '../../domain/body.dart';
+import '../../domain/pose.dart';
 import '../../domain/tags.dart';
 import 'enum_set_converter.dart';
 
@@ -76,14 +77,35 @@ class PoseTemplates extends Table {
   Set<Column> get primaryKey => {id};
 }
 
-@DriftDatabase(tables: [Items, Outfits, OutfitItems, PoseTemplates])
+/// Wynik analizy zdjęcia sylwetki i jego położenie względem bazowego.
+class PosePhotos extends Table {
+  /// Ścieżka zdjęcia, taka jak w rzeczach i zdjęciach bazowych.
+  TextColumn get path => text()();
+
+  /// False: analiza jeszcze się nie udała, trzeba ją powtórzyć.
+  BoolColumn get analyzed => boolean()();
+  TextColumn get maskPath => text().nullable()();
+
+  /// Punkty ciała, zob. `encodeJoints`.
+  TextColumn get joints => text().withDefault(const Constant('{}'))();
+
+  /// Ręczna poprawka nakładana po dopasowaniu automatycznym.
+  RealColumn get scale => real().withDefault(const Constant(1))();
+  RealColumn get dx => real().withDefault(const Constant(0))();
+  RealColumn get dy => real().withDefault(const Constant(0))();
+
+  @override
+  Set<Column> get primaryKey => {path};
+}
+
+@DriftDatabase(tables: [Items, Outfits, OutfitItems, PoseTemplates, PosePhotos])
 class AppDatabase extends _$AppDatabase {
   AppDatabase(super.e);
 
   AppDatabase.file(File file) : super(NativeDatabase.createInBackground(file));
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -93,6 +115,7 @@ class AppDatabase extends _$AppDatabase {
         await m.addColumn(items, items.cropBottom);
         await m.createTable(poseTemplates);
       }
+      if (from < 3) await m.createTable(posePhotos);
     },
     beforeOpen: (details) => customStatement('PRAGMA foreign_keys = ON'),
   );
@@ -100,4 +123,10 @@ class AppDatabase extends _$AppDatabase {
 
 extension PoseTemplateLines on PoseTemplate {
   BodyLines get lines => BodyLines(neck: neck, waist: waist, ankles: ankles);
+}
+
+extension PosePhotoGeometry on PosePhoto {
+  Joints get pose => decodeJoints(joints);
+
+  Placement get adjustment => Placement(scale: scale, dx: dx, dy: dy);
 }

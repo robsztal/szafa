@@ -2,7 +2,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:szafa/domain/body.dart';
 import 'package:szafa/domain/item_tags.dart';
+import 'package:szafa/domain/tags.dart';
 import 'package:szafa/features/builder/body_stack.dart';
+import 'package:szafa/shared/widgets/pose_layer.dart';
 
 import '../fakes.dart';
 
@@ -64,5 +66,51 @@ void main() {
     await repository.setArchived('0', archived: true);
     await tester.pumpAndSettle();
     expect(find.text('GÓRA 0/1'), findsOneWidget);
+  });
+
+  testWidgets('nogi pod spódnicą leżą pod butami, a spodnie nad nimi', (
+    tester,
+  ) async {
+    final repository = FakeItemsRepository(withTemplate: true);
+    for (final path in ['baza.jpg', 'dol.jpg', 'buty.jpg']) {
+      repository.setPose(path, const {}, maskPath: '$path.png');
+    }
+    const lines = BodyLines.initial;
+    await repository.addFromPose('dol.jpg', lines, {
+      Piece.bottom: const ItemTags(),
+    });
+    await repository.addFromPose('buty.jpg', lines, {
+      Piece.feet: const ItemTags(),
+    });
+    final skirt = repository.items.last;
+
+    Future<List<String>> layers(double hem) async {
+      await tester.pumpWidget(const SizedBox());
+      await repository.update(
+        skirt.id,
+        const ItemTags(),
+        cropTop: lines.waist,
+        cropBottom: hem,
+      );
+      final outfits = FakeOutfitsRepository(repository);
+      await outfits.save(
+        items: {Slot.bottom: skirt.id, Slot.feet: repository.items.first.id},
+      );
+      await pumpApp(tester, repository: repository, outfits: outfits);
+      await tester.tap(find.text('LOOKI'));
+      await tester.pumpAndSettle();
+      return [
+        for (final layer in tester.widgetList<PoseLayer>(
+          find.descendant(
+            of: find.byType(BodyPreview),
+            matching: find.byType(PoseLayer),
+          ),
+        ))
+          if (layer.photoPath != 'baza.jpg') layer.photoPath,
+      ];
+    }
+
+    expect(await layers(0.65), ['dol.jpg', 'buty.jpg', 'dol.jpg']);
+    expect(await layers(lines.ankles), ['buty.jpg', 'dol.jpg']);
   });
 }

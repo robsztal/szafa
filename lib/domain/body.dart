@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'tags.dart';
 
 /// Sekcje przewijane w Kreatorze, od góry.
@@ -30,24 +32,43 @@ class BodyLines {
   final double waist;
   final double ankles;
 
+  /// Linie w podanych miejscach, z zachowaną kolejnością i odstępami.
+  factory BodyLines.ordered({
+    required double neck,
+    required double waist,
+    required double ankles,
+  }) {
+    final top = _between(neck, minGap, 1 - 3 * minGap);
+    final middle = _between(waist, top + minGap, 1 - 2 * minGap);
+    return BodyLines(
+      neck: top,
+      waist: middle,
+      ankles: _between(ankles, middle + minGap, 1 - minGap),
+    );
+  }
+
   BodyLines moveNeck(double y) => BodyLines(
-    neck: y.clamp(minGap, waist - minGap),
+    neck: _between(y, minGap, waist - minGap),
     waist: waist,
     ankles: ankles,
   );
 
   BodyLines moveWaist(double y) => BodyLines(
     neck: neck,
-    waist: y.clamp(neck + minGap, ankles - minGap),
+    waist: _between(y, neck + minGap, ankles - minGap),
     ankles: ankles,
   );
 
   BodyLines moveAnkles(double y) => BodyLines(
     neck: neck,
     waist: waist,
-    ankles: y.clamp(waist + minGap, 1 - minGap),
+    ankles: _between(y, waist + minGap, 1 - minGap),
   );
 }
+
+/// Jak `clamp`, ale znosi zakres odwrócony przez zaokrąglenie.
+double _between(double value, double low, double high) =>
+    max(low, min(value, high));
 
 /// Fragment zdjęcia sylwetki, który staje się osobną rzeczą.
 enum Piece {

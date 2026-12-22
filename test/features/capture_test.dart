@@ -1,6 +1,10 @@
+import 'dart:math';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:szafa/data/pose_analyzer.dart';
 import 'package:szafa/domain/body.dart';
+import 'package:szafa/domain/pose.dart';
 import 'package:szafa/domain/tags.dart';
 import 'package:szafa/features/capture/lines_screen.dart';
 
@@ -111,5 +115,34 @@ void main() {
     expect(lines.moveNeck(0.9).neck, lessThan(lines.waist));
     expect(lines.moveWaist(0).waist, greaterThan(lines.neck));
     expect(lines.moveAnkles(2).ankles, lessThan(1));
+  });
+
+  testWidgets('linie trafiają w te same miejsca ciała co na bazie', (
+    tester,
+  ) async {
+    const base = {
+      Joint.maskTop: Point(0.5, 0.1),
+      Joint.maskBottom: Point(0.5, 0.9),
+    };
+    // Ta sama osoba stoi o 0,05 kadru niżej.
+    const lower = {
+      Joint.maskTop: Point(0.5, 0.15),
+      Joint.maskBottom: Point(0.5, 0.95),
+    };
+    final repository = FakeItemsRepository(withTemplate: true)
+      ..setPose('baza.jpg', base);
+    await pumpApp(
+      tester,
+      repository: repository,
+      analyzer: FakePoseAnalyzer()..result = const PoseAnalysis(joints: lower),
+    );
+    await openLines(tester);
+    await tap(tester, find.text('GÓRA'));
+    await tap(tester, find.text('Dalej'));
+    await tap(tester, find.text('Dodaj do szafy'));
+
+    final item = repository.items.single;
+    expect(item.cropTop, closeTo(BodyLines.initial.neck + 0.05, 1e-9));
+    expect(item.cropBottom, closeTo(BodyLines.initial.waist + 0.05, 1e-9));
   });
 }

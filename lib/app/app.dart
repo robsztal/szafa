@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../data/providers.dart';
 import 'router.dart';
 import 'theme/app_theme.dart';
 
@@ -10,6 +11,7 @@ class SzafaApp extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    ref.watch(analyzeMissingProvider);
     return MaterialApp.router(
       title: 'Szafa',
       debugShowCheckedModeBanner: false,
