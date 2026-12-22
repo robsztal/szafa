@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -5,12 +6,25 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/router.dart';
 import '../../data/providers.dart';
 import '../../domain/body.dart';
+import '../../shared/filters/filter_sheet.dart';
 import '../../shared/widgets/empty_screen.dart';
 import '../../shared/widgets/screen_title.dart';
 import 'body_stack.dart';
+import 'builder_state.dart';
+import 'lane_sheet.dart';
+import 'save_look_sheet.dart';
 
 class BuilderScreen extends ConsumerWidget {
   const BuilderScreen({super.key});
+
+  Future<void> _save(BuildContext context, WidgetRef ref) async {
+    final saved = await showSaveLookSheet(context);
+    if (!(saved ?? false) || !context.mounted) return;
+    ref.read(builderProvider.notifier).closeLook();
+    ScaffoldMessenger.of(context)
+      ..clearSnackBars()
+      ..showSnackBar(const SnackBar(content: Text('Look zapisany')));
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -39,12 +53,17 @@ class BuilderScreen extends ConsumerWidget {
       );
     }
 
+    final state = ref.watch(builderProvider);
+    final lanes = ref.watch(lanesProvider);
+    final controller = ref.read(builderProvider.notifier);
+    const buttonSize = Size.fromHeight(48);
+
     return Scaffold(
       body: SafeArea(
         child: Column(
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 8, 12, 8),
+              padding: const EdgeInsets.fromLTRB(20, 8, 8, 8),
               child: Row(
                 children: [
                   const Expanded(child: ScreenTitle('Kreator')),
@@ -53,6 +72,10 @@ class BuilderScreen extends ConsumerWidget {
                     onPressed: () =>
                         context.push(Routes.capture, extra: Routes.retakeBase),
                     icon: const Icon(Icons.accessibility_new),
+                  ),
+                  FilterButton(
+                    filter: state.filter,
+                    onChanged: controller.setFilter,
                   ),
                 ],
               ),
@@ -65,16 +88,51 @@ class BuilderScreen extends ConsumerWidget {
                     borderRadius: BorderRadius.circular(24),
                     child: BodyStack(
                       template: template,
-                      items: [
-                        for (final item in itemsState.requireValue)
-                          if (item.cropTop != null) item,
-                      ],
+                      lanes: lanes,
+                      selected: state.selected,
+                      locked: state.locked,
+                      onSelected: controller.select,
+                      onLockToggled: controller.toggleLock,
+                      onLaneTapped: (lane) => showLaneSheet(
+                        context,
+                        lane: lane,
+                        template: template,
+                      ),
                     ),
                   ),
                 ),
               ),
             ),
-            const SizedBox(height: 12),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
+              child: Row(
+                spacing: 12,
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: lanes.values.every((items) => items.isEmpty)
+                          ? null
+                          : () {
+                              HapticFeedback.mediumImpact();
+                              controller.shuffle(lanes);
+                            },
+                      style: OutlinedButton.styleFrom(minimumSize: buttonSize),
+                      icon: const Icon(Icons.casino_outlined),
+                      label: const Text('Losuj'),
+                    ),
+                  ),
+                  Expanded(
+                    child: FilledButton(
+                      onPressed: ref.watch(wornProvider).isEmpty
+                          ? null
+                          : () => _save(context, ref),
+                      style: FilledButton.styleFrom(minimumSize: buttonSize),
+                      child: const Text('Zapisz look'),
+                    ),
+                  ),
+                ],
+              ),
+            ),
           ],
         ),
       ),

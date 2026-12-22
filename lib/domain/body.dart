@@ -1,5 +1,15 @@
 import 'tags.dart';
 
+/// Sekcje przewijane w Kreatorze, od góry.
+const bodyLanes = [Slot.top, Slot.bottom, Slot.feet];
+
+/// Fragment kadru zajęty przez sekcję z [bodyLanes].
+(double, double) laneZone(Slot lane, BodyLines lines) => switch (lane) {
+  Slot.top => (lines.neck, lines.waist),
+  Slot.bottom => (lines.waist, lines.ankles),
+  _ => (lines.ankles, 1),
+};
+
 /// Wspólny kadr wszystkich zdjęć sylwetki (szerokość / wysokość).
 const poseAspectRatio = 9 / 16;
 

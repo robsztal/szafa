@@ -231,6 +231,7 @@ class _ItemScreenState extends ConsumerState<ItemScreen> {
                     TextField(
                       controller: _name,
                       textCapitalization: TextCapitalization.sentences,
+                      autocorrect: false,
                       style: AppTypography.body.copyWith(color: colors.ink),
                       decoration: const InputDecoration(
                         labelText: 'Nazwa (opcjonalnie)',

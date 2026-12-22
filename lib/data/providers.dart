@@ -6,6 +6,7 @@ import 'package:path/path.dart' as p;
 import 'db/database.dart';
 import 'images.dart';
 import 'repositories/items_repository.dart';
+import 'repositories/outfits_repository.dart';
 
 /// Katalog danych aplikacji; ustawiany w `main`, w testach nadpisywany.
 final documentsDirectoryProvider = Provider<Directory>(
@@ -40,4 +41,12 @@ final templateProvider = StreamProvider<PoseTemplate?>(
 
 final archivedItemsProvider = StreamProvider<List<Item>>(
   (ref) => ref.watch(itemsRepositoryProvider).watchAll(archived: true),
+);
+
+final outfitsRepositoryProvider = Provider<OutfitsRepository>(
+  (ref) => OutfitsRepository(ref.watch(databaseProvider)),
+);
+
+final looksProvider = StreamProvider<List<Look>>(
+  (ref) => ref.watch(outfitsRepositoryProvider).watchAll(),
 );

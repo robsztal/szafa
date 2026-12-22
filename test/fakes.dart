@@ -8,8 +8,10 @@ import 'package:szafa/app/app.dart';
 import 'package:szafa/data/db/database.dart';
 import 'package:szafa/data/providers.dart';
 import 'package:szafa/data/repositories/items_repository.dart';
+import 'package:szafa/data/repositories/outfits_repository.dart';
 import 'package:szafa/domain/body.dart';
 import 'package:szafa/domain/item_tags.dart';
+import 'package:szafa/domain/tags.dart';
 import 'package:szafa/features/capture/photo_source.dart';
 
 /// Szafa w pamięci; pierwsze [failures] zapisów rzeczy kończy się błędem.
@@ -117,6 +119,49 @@ class FakeItemsRepository implements ItemsRepository {
   }
 }
 
+class FakeOutfitsRepository implements OutfitsRepository {
+  FakeOutfitsRepository(this._wardrobe);
+
+  final FakeItemsRepository _wardrobe;
+  final looks = <Look>[];
+  final _changes = StreamController<void>.broadcast();
+  int _nextId = 0;
+
+  @override
+  Stream<List<Look>> watchAll() async* {
+    yield [...looks];
+    yield* _changes.stream.map((_) => [...looks]);
+  }
+
+  @override
+  Future<void> save({
+    String? id,
+    String? name,
+    required Map<Slot, String> items,
+  }) async {
+    final look = Look(
+      outfit: Outfit(
+        id: id ?? 'look${_nextId++}',
+        name: (name ?? '').isEmpty ? null : name,
+        createdAt: DateTime(2026),
+      ),
+      items: items.map(
+        (slot, itemId) =>
+            MapEntry(slot, _wardrobe.items.singleWhere((i) => i.id == itemId)),
+      ),
+    );
+    final index = looks.indexWhere((l) => l.outfit.id == id);
+    index < 0 ? looks.insert(0, look) : looks[index] = look;
+    _changes.add(null);
+  }
+
+  @override
+  Future<void> delete(String id) async {
+    looks.removeWhere((look) => look.outfit.id == id);
+    _changes.add(null);
+  }
+}
+
 class FakePhotoSource implements PhotoSource {
   @override
   Future<String?> pickPose() async => 'sylwetka.jpg';
@@ -125,13 +170,16 @@ class FakePhotoSource implements PhotoSource {
 Future<void> pumpApp(
   WidgetTester tester, {
   FakeItemsRepository? repository,
+  FakeOutfitsRepository? outfits,
 }) async {
+  final wardrobe = repository ?? FakeItemsRepository();
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
         documentsDirectoryProvider.overrideWithValue(Directory('brak')),
-        itemsRepositoryProvider.overrideWithValue(
-          repository ?? FakeItemsRepository(),
+        itemsRepositoryProvider.overrideWithValue(wardrobe),
+        outfitsRepositoryProvider.overrideWithValue(
+          outfits ?? FakeOutfitsRepository(wardrobe),
         ),
         // W testach nie ma aparatu, jak na symulatorze: działa galeria.
         availableCamerasProvider.overrideWithValue(() async => []),

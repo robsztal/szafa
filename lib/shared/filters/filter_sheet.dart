@@ -2,11 +2,37 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app/theme/app_colors.dart';
 import '../../domain/tags.dart';
-import '../../shared/widgets/tag_group.dart';
+import '../widgets/tag_group.dart';
 import 'item_filter.dart';
 
-/// Filtry tagów; szafa pod spodem zmienia się od razu.
-Future<void> showFilterSheet(
+/// Przycisk filtrów z liczbą wybranych tagów.
+class FilterButton extends StatelessWidget {
+  const FilterButton({
+    super.key,
+    required this.filter,
+    required this.onChanged,
+  });
+
+  final ItemFilter filter;
+  final ValueChanged<ItemFilter> onChanged;
+
+  @override
+  Widget build(BuildContext context) => IconButton(
+    tooltip: 'Filtry',
+    onPressed: () =>
+        _showFilterSheet(context, filter: filter, onChanged: onChanged),
+    icon: Badge(
+      isLabelVisible: filter.tagCount > 0,
+      label: Text('${filter.tagCount}'),
+      backgroundColor: AppColors.of(context).accent,
+      textColor: AppColors.of(context).onAccent,
+      child: const Icon(Icons.tune),
+    ),
+  );
+}
+
+/// Filtry tagów; ekran pod spodem zmienia się od razu.
+Future<void> _showFilterSheet(
   BuildContext context, {
   required ItemFilter filter,
   required ValueChanged<ItemFilter> onChanged,

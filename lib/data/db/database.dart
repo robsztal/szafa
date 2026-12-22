@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
 
+import '../../domain/body.dart';
 import '../../domain/tags.dart';
 import 'enum_set_converter.dart';
 
@@ -95,4 +96,8 @@ class AppDatabase extends _$AppDatabase {
     },
     beforeOpen: (details) => customStatement('PRAGMA foreign_keys = ON'),
   );
+}
+
+extension PoseTemplateLines on PoseTemplate {
+  BodyLines get lines => BodyLines(neck: neck, waist: waist, ankles: ankles);
 }

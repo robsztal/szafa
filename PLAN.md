@@ -147,15 +147,15 @@ Słowniki stylów i kolorów jako stałe w kodzie (bez edycji przez użytkownika
 - **Tap** na sekcji → bottom sheet z siatką kafelków tej sekcji (z filtrami) → wybór.
 - 🔒 **Kłódka** na sekcji: blokuje ją przy losowaniu.
 - 🎲 **Losuj**: dobiera niezablokowane sekcje zgodnie z aktywnym filtrem.
-- Górny pasek filtrów: pora roku, styl.
-- **Zapisz look** → nazwa opcjonalna.
+- Filtry: styl, pora roku, kolor (ten sam arkusz co w Szafie). Założone ubrania zostają, nawet gdy nie pasują.
+- **Zapisz look** → nazwa opcjonalna. Look otwarty z listy można nadpisać albo zapisać jako nowy.
 - Głowa, oczy i szyja (czapka, okulary, szalik) — później; to małe fragmenty przy twarzy.
 
 ### 3.4 Szafa
 Siatka wszystkich przedmiotów, zakładki/filtry po slotach, stylu, porze roku, kolorze. Szczegóły przedmiotu: edycja tagów, w jakich outfitach występuje.
 
 ### 3.5 Looki
-Lista zapisanych outfitów (miniatura: złożona sylwetka), otwarcie → edycja w kreatorze.
+Lista zapisanych outfitów (miniatura: złożona sylwetka), podgląd → edycja w kreatorze lub usunięcie. Sekcja bez wybranej rzeczy pokazuje aktualne zdjęcie bazowe.
 
 ### Nawigacja (tab bar, 4 pozycje)
 `Kreator` · `Szafa` · `[ + ]` aparat · `Looki`  (ustawienia/eksport w nagłówku Szafy)
@@ -209,7 +209,7 @@ packages/
 | 1 | Baza (drift), zapis zdjęć, aparat, formularz tagów | ✅ |
 | 2 | Prototyp: zdjęcie bazowe z liniami, nakładka i samowyzwalacz, przewijanie na sylwetce | ✅ pomysł potwierdzony na iPhonie |
 | 3 | Formularz tagów w nowym przepływie; Szafa: filtry, edycja (też linii), archiwizacja | ✅ |
-| 4 | Zapis looków i lista looków; tap → kafelki, kłódki, losowanie, filtry w kreatorze | MVP kompletne |
+| 4 | Zapis looków i lista looków; tap → kafelki, kłódki, losowanie, filtry w kreatorze | ✅ |
 | 5 | Jakość łączeń: wyrównanie zdjęcia do bazowego (ręcznie i detekcją pozy), wycinanie postaci z tła | Rękawy i różne tła przestają przeszkadzać |
 | 6 | Eksport/import ZIP, auto-kolor | Bezpieczeństwo danych |
 | 7 | Uruchomienie i testy na Androidzie | Obie platformy |
@@ -260,5 +260,5 @@ Wymaga skanu ciała i danych o kroju z każdego sklepu.
 0. ~~Stack~~ — wybrany Flutter.
 1. ~~Kolor akcentu~~ — na razie pomarańcz `#FF5B1F`.
 2. Czy w MVP potrzebne są własne tagi (np. "praca", "wesele"), czy wystarczą stałe style?
-3. Czy poprawę łączeń (Etap 5) zrobić przed zapisem looków?
+3. ~~Czy poprawę łączeń zrobić przed zapisem looków?~~ — nie, looki były pierwsze.
 4. ~~Język interfejsu~~ — na razie tylko polski.

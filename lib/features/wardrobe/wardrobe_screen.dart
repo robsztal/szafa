@@ -6,13 +6,13 @@ import '../../app/theme/app_typography.dart';
 import '../../data/db/database.dart';
 import '../../data/providers.dart';
 import '../../domain/tags.dart';
+import '../../shared/filters/filter_sheet.dart';
+import '../../shared/filters/item_filter.dart';
 import '../../shared/widgets/empty_screen.dart';
 import '../../shared/widgets/pose_strip.dart';
 import '../../shared/widgets/screen_title.dart';
 import '../../shared/widgets/section_label.dart';
 import '../../shared/widgets/tag_chip.dart';
-import 'filter_sheet.dart';
-import 'item_filter.dart';
 import 'item_screen.dart';
 
 class WardrobeScreen extends ConsumerStatefulWidget {
@@ -80,20 +80,9 @@ class _WardrobeScreenState extends ConsumerState<WardrobeScreen> {
                         icon: const Icon(Icons.inventory_2_outlined),
                         selectedIcon: const Icon(Icons.inventory_2),
                       ),
-                    IconButton(
-                      tooltip: 'Filtry',
-                      onPressed: () => showFilterSheet(
-                        context,
-                        filter: _filter,
-                        onChanged: (filter) => setState(() => _filter = filter),
-                      ),
-                      icon: Badge(
-                        isLabelVisible: _filter.tagCount > 0,
-                        label: Text('${_filter.tagCount}'),
-                        backgroundColor: AppColors.of(context).accent,
-                        textColor: AppColors.of(context).onAccent,
-                        child: const Icon(Icons.tune),
-                      ),
+                    FilterButton(
+                      filter: _filter,
+                      onChanged: (filter) => setState(() => _filter = filter),
                     ),
                   ],
                 ),
